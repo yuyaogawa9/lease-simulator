@@ -16,6 +16,7 @@ def _style(figure: go.Figure, title: str, x_title: str = "", y_title: str = "") 
         title={"text": title, "font": {"size": 16, "color": INK}},
         height=380, margin={"l": 10, "r": 20, "t": 60, "b": 10},
         plot_bgcolor="white", paper_bgcolor="white", font={"color": GRAY}, bargap=0.25,
+        dragmode=False,  # so a swipe on a phone scrolls the page instead of zooming the chart
         legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 1, "xanchor": "right"},
     )
     figure.update_xaxes(title=x_title, showgrid=False, linecolor=AXIS, zeroline=False, automargin=True)
@@ -30,14 +31,19 @@ def profit_waterfall(drivers: dict[str, float], capital_charge: float) -> go.Fig
     net_profit = sum(drivers.values())
     shown = [*drivers.values(), net_profit, -capital_charge, net_profit - capital_charge]
     figure = go.Figure(go.Waterfall(
-        x=names, y=values, measure=measures, customdata=shown,
+        orientation="h", y=names, x=values, measure=measures, customdata=shown,
         text=[f"{value:,.0f}" for value in shown], textposition="outside", cliponaxis=False,
         increasing={"marker": {"color": BLUE}}, decreasing={"marker": {"color": RED}},
         totals={"marker": {"color": GRAY}}, connector={"line": {"color": AXIS, "width": 1}},
-        hovertemplate="%{x}: %{customdata:$,.0f}<extra></extra>",
+        hovertemplate="%{y}: %{customdata:$,.0f}<extra></extra>",
     ))
-    figure = _style(figure, "What drives expected lender profit ($ per lease)")
-    return figure.update_yaxes(tickformat=MONEY_FORMAT)
+    figure = _style(figure, "What drives lender profit ($ per lease)")
+    bar_ends = [0.0, *np.cumsum(list(drivers.values())), net_profit - capital_charge]
+    label_room = 0.25 * (max(bar_ends) - min(bar_ends))  # keeps amounts off the names on a phone
+    figure.update_xaxes(tickformat=MONEY_FORMAT, showgrid=True, gridcolor=GRID, zeroline=True,
+                        zerolinecolor=AXIS, nticks=5,
+                        range=[min(bar_ends) - label_room, max(bar_ends) + label_room])
+    return figure.update_yaxes(autorange="reversed", showgrid=False)
 
 
 def profit_histogram(lender_profit: np.ndarray, expected: float, worst: float) -> go.Figure:
@@ -47,8 +53,8 @@ def profit_histogram(lender_profit: np.ndarray, expected: float, worst: float) -
         x=centers, y=counts / counts.sum(), marker_color=np.where(centers < 0, RED, BLUE),
         hovertemplate="About %{x:$,.0f}: %{y:.1%} of scenarios<extra></extra>",
     ))
-    figure = _style(figure, "Lender profit per lease across scenarios (red = loss)",
-                    "Lender profit per lease", "Share of scenarios")
+    figure = _style(figure, "Lender profit across scenarios",
+                    "Lender profit per lease (red = loss)", "Share of scenarios")
     figure.update_layout(bargap=0.08)
     figure.add_vline(x=expected, line_color=INK, line_width=1.5,
                      annotation_text="Expected", annotation_position="top left")
@@ -78,12 +84,12 @@ def market_value_forecast(
                        line={"color": BLUE, "width": 2, "dash": "dot"}, hovertemplate="%{y:.1%}")
     figure.add_scatter(x=history.index.to_timestamp(), y=history, mode="lines", name="Actual",
                        line={"color": BLUE, "width": 2}, hovertemplate="%{y:.1%}")
+    figure.add_scatter(x=[history.index[0].to_timestamp(), months[-1]], y=[contract_residual] * 2,
+                       mode="lines", name=f"Contract residual {contract_residual:.1%}",
+                       line={"color": INK, "width": 1.5}, hoverinfo="skip")
     figure = _style(figure, "Used values: actual, then forecast", "", "% of MSRP")
     figure.update_layout(hovermode="x unified", margin_b=60, legend={
-        "y": -0.12, "yanchor": "top", "x": 0, "xanchor": "left", "traceorder": "reversed"})
-    figure.add_hline(y=contract_residual, line_color=INK, line_width=1.5,
-                     annotation_text=f"Contract residual {contract_residual:.1%}",
-                     annotation_position="top left")
+        "y": -0.15, "yanchor": "top", "x": 0, "xanchor": "left", "traceorder": "reversed"})
     return figure.update_yaxes(tickformat=".0%")
 
 
@@ -100,8 +106,8 @@ def market_value_histogram(market_value: np.ndarray, contract_residual: float) -
         hovertemplate="%{customdata[0]:.1%} to %{customdata[1]:.1%}: "
                       "%{y:.1%} of simulations<extra></extra>",
     ))
-    figure = _style(figure, "Market value at lease end (red = below contract residual)",
-                    "% of MSRP", "Share of simulations")
+    figure = _style(figure, "Market value at lease end",
+                    "% of MSRP (red = below contract residual)", "Share of simulations")
     figure.update_layout(bargap=0.08)
     figure.add_vline(x=contract_residual, line_color=INK, line_width=1.5,
                      annotation_text=f"Contract residual {contract_residual:.1%}",
@@ -147,14 +153,15 @@ def offer_bars(table: pd.DataFrame, title: str) -> go.Figure:
 def mix_line(curve: pd.DataFrame) -> go.Figure:
     labels = [""] * len(curve)
     labels[0], labels[-1] = "All residual", "All cash"
+    label_positions = ["bottom left"] + ["top right"] * (len(curve) - 1)  # clear of the line
     figure = go.Figure(go.Scatter(
         x=curve["expected_combined"], y=curve["worst_5pct_combined"], text=labels,
         customdata=curve[["cash_rebate", "residual_subvention"]],
-        mode="lines+markers+text", textposition="top center", cliponaxis=False,
+        mode="lines+markers+text", textposition=label_positions, cliponaxis=False,
         line={"color": BLUE, "width": 2}, marker={"size": 9},
         hovertemplate="Cash %{customdata[0]:$,.0f} + residual %{customdata[1]:$,.0f}<br>"
                       "Expected %{x:$,.0f}<br>Worst 5%% average %{y:$,.0f}<extra></extra>",
     ))
-    figure = _style(figure, "Expected vs. bad-case result for each mix (up and right is better)",
-                    "Expected combined profit", "Worst 5% average")
+    figure = _style(figure, "Expected vs. bad case for each mix",
+                    "Expected combined profit (right is better)", "Worst 5% average (up is better)")
     return figure.update_xaxes(tickformat=MONEY_FORMAT).update_yaxes(tickformat=MONEY_FORMAT)
