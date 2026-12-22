@@ -28,14 +28,14 @@ def draw_scenarios(inputs: LeaseInputs, count: int = SCENARIO_COUNT) -> Scenario
 
 
 def at_used_value_change(inputs: LeaseInputs, change: float) -> tuple[LeaseInputs, Scenarios]:
-    """One scenario where market-wide used values land `change` away from expectation.
+    """One scenario where market-wide used values land `change` away from the trend.
 
     Car-to-car variation stays; market-wide and default uncertainty are switched off.
     """
     fixed_inputs = replace(
         inputs,
-        expected_market_value_pct=inputs.expected_market_value_pct * (1 + change),
-        market_volatility=0.0,
+        starting_market_value_pct=inputs.starting_market_value_pct * (1 + change),
+        forecast_width=0.0,
         default_volatility=0.0,
     )
     return fixed_inputs, Scenarios(np.zeros(1), np.zeros(1))

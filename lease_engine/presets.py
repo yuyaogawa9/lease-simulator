@@ -6,8 +6,9 @@ from lease_engine.deal import LEASE_END, LeaseInputs
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
 CONTRACT_RESIDUAL_PCT = {24: 0.700, 36: 0.616, 39: 0.610, 48: 0.520, 60: 0.374}
 BASE_RESIDUAL_PCT = {24: 0.595, 36: 0.537, 39: 0.517, 48: 0.440, 60: 0.374}
-# From scripts/build_market_value.py, using the master dataset of 2026-10-11.
-EXPECTED_MARKET_VALUE_PCT = {24: 0.643, 36: 0.595, 39: 0.582, 48: 0.530, 60: 0.449}
+# From scripts/build_forecast.py, using the master dataset of 2026-10-11.
+STARTING_MARKET_VALUE_PCT = {24: 0.613, 36: 0.568, 39: 0.556, 48: 0.506, 60: 0.429}
+VEHICLE_VOLATILITY = 0.099
 MSRP = 40_150.0
 
 # From scripts/build_return_curve.py, using the master dataset of 2026-10-11.
@@ -41,10 +42,13 @@ SOURCES = {
     "base_residual_pct": _data(
         "Median for Nissan, GM, Ford and Toyota leases of this term written in 2025-26. ABS debt "
         "is sized on this value. The 60-month value rests on only 30 leases."),
-    "expected_market_value_pct": _data(
-        "Average auction value of Nissan, GM, Ford and Toyota leases that ended in the year to "
-        "August 2026. It assumes used values stay at that level. The 60-month value rests on "
-        "only 360 sales."),
+    "starting_market_value_pct": _data(
+        "What an average car coming off a lease of this term is worth today: Nissan, GM, Ford "
+        "and Toyota auction prices for June-August 2026. The forecast starts here. The 60-month "
+        "value rests on only 360 sales."),
+    "market_trend": _data(
+        "Your view, not an estimate. The forecast is centered on this trend; 0% keeps it around "
+        "today's level. Used values fell about 4% a year over the three years to August 2026."),
     "cash_rebate": _placeholder("Paid by the OEM at signing; reduces the cap cost."),
     "residual_subvention": _data(
         "Contract residual above base residual. The starting value is the gap between the two "
@@ -72,9 +76,13 @@ SOURCES = {
     "insurance_deductible": _placeholder("Deducted from the insurance payout."),
     "gap_recovery": _placeholder("Share of balance above the payout that is recovered."),
     "first_day_depreciation": _placeholder("Drop from selling price once the car is used."),
-    "market_volatility": _placeholder(
-        "Uncertainty in used values that hits every car at once, over the full term."),
-    "vehicle_volatility": _placeholder("Car-to-car variation around the market."),
+    "forecast_width": _data(
+        "100% uses the range simulated from 2017-2026 auction prices. Higher widens it, lower "
+        "narrows it, 0% removes it. That history covers only about three separate 36-month "
+        "periods; see DECISIONS.md."),
+    "vehicle_volatility": _data(
+        "Car-to-car variation around the market: the spread of 2023-2026 auction prices for the "
+        "same model and age in the same month."),
     "default_volatility": _placeholder("Uncertainty in the program's default rate."),
     "used_value_default_correlation": _placeholder(
         "Negative means defaults tend to rise when used values fall."),
@@ -93,7 +101,7 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         msrp=MSRP, selling_price=38_000.0, acquisition_fee=695.0, down_payment=2_000.0,
         term_months=term_months, apr=0.06,
         base_residual_pct=base_residual_pct,
-        expected_market_value_pct=EXPECTED_MARKET_VALUE_PCT[term_months],
+        starting_market_value_pct=STARTING_MARKET_VALUE_PCT[term_months],
         cash_rebate=0.0, residual_subvention=subvention_pct * MSRP,
         support_settlement=LEASE_END, oem_share_below_base=0.0,
         abs_rate=0.048, advance_rate=0.85, required_return=0.12,
@@ -101,7 +109,7 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         default_rate=0.014, repo_haircut=0.10, repo_cost=500.0, deficiency_recovery=0.10,
         total_loss_rate=0.034, insurance_deductible=0.0, gap_recovery=0.90,
         first_day_depreciation=0.10,
-        market_volatility=0.12, vehicle_volatility=0.10,
+        market_trend=0.0, forecast_width=1.0, vehicle_volatility=VEHICLE_VOLATILITY,
         default_volatility=0.35, used_value_default_correlation=-0.30,
         monthly_servicing_cost=12.0, auction_cost=400.0, disposition_fee=0.0,
     )

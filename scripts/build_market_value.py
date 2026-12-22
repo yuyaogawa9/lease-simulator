@@ -1,12 +1,8 @@
-"""Build the expected market values in lease_engine/presets.py from the lease ABS master dataset.
-
-Run from the repo root: .venv/bin/python -m scripts.build_market_value
-See DECISIONS.md for the method and its limits.
-"""
+"""Market value by lease term, used by scripts/build_forecast.py. See DECISIONS.md for the method."""
 import numpy as np
 import pandas as pd
 
-from scripts.build_return_curve import MASTER_PATH, add_market_value, load_leases, sold_cars
+from scripts.build_return_curve import sold_cars
 
 TERMS = [24, 36, 39, 48, 60]
 BASE_TERM = 36       # by far the most common, so it sets the level
@@ -38,20 +34,3 @@ def term_factors(leases: pd.DataFrame) -> pd.Series:
         term = (log_price - vehicle - market).groupby(sold["term"]).transform("mean")
     effects = term.groupby(sold["term"]).first()
     return np.exp(effects - effects[BASE_TERM])
-
-
-def main() -> None:
-    leases = add_market_value(load_leases(MASTER_PATH))
-    level = recent_market_value(leases, BASE_TERM)
-    factors = term_factors(leases)
-    print(f"{BASE_TERM}-month market value, latest {RECENT_MONTHS} months to "
-          f"{leases['end'].max():%Y-%m}: {level:.1%} of MSRP\n")
-    print(pd.DataFrame({
-        "sales": sold_cars(leases).groupby("term").size().reindex(TERMS),
-        "factor": factors.round(3),
-        "expected_market_value": (level * factors).round(3),
-    }).to_string())
-
-
-if __name__ == "__main__":
-    main()

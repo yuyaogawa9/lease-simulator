@@ -3,7 +3,7 @@
 A Streamlit app for auto lease pricing and residual value risk teams. Enter a lease deal funded by ABS and it shows:
 
 - **Profitability:** expected lender profit, what drives it, and the break-even points
-- **Risk:** the range of outcomes, the average of the worst 5%, and losses by severity
+- **Risk:** a forecast of used values against the contract residual, the range of profit outcomes, the average of the worst 5%, and losses by severity
 - **Cash vs. residual:** which incentive costs the lender and OEM less at the same monthly payment, and when that flips
 
 > **Many starting values are placeholders,** marked with `*` in the app. Replace them with your own assumptions before using any result. See [DECISIONS.md](DECISIONS.md).
@@ -36,6 +36,7 @@ All amounts are dollars per lease, as present values at signing.
 | Lender profit | Net profit less the required return on the part ABS does not fund |
 | OEM incentive cost | Cash rebate plus residual support paid by the manufacturer |
 | Combined | Lender profit less OEM incentive cost; excludes the OEM's vehicle margin |
+| Trend | Your view of the yearly change in used values; the forecast is centered on it |
 | Severity | Market value compared with contract residual at lease end |
 | Worst 5% average | Average result across the worst 5% of scenarios |
 | Base residual | Residual before any OEM support; ABS debt is sized on this |
@@ -49,15 +50,15 @@ All amounts are dollars per lease, as present values at signing.
 
 ## Updating the lease data
 
-The residuals, expected market values and return table come from the lease ABS master dataset, which is not in this repo. To rebuild them, save the dataset as `~/lease-abs-data/processed/master_dataset.parquet`, then run:
+The residuals, used-value forecast and return table come from the lease ABS master dataset, which is not in this repo. To rebuild them, save the dataset as `~/lease-abs-data/processed/master_dataset.parquet`, then run:
 
 ```bash
 .venv/bin/python -m scripts.build_return_curve
-.venv/bin/python -m scripts.build_market_value
 .venv/bin/python -m scripts.build_residuals
+.venv/bin/python -m scripts.build_forecast
 ```
 
-Copy the printed values into `RETURN_CURVE`, `EXPECTED_MARKET_VALUE_PCT`, `CONTRACT_RESIDUAL_PCT` and `BASE_RESIDUAL_PCT` in `lease_engine/presets.py`.
+Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESIDUAL_PCT`, `STARTING_MARKET_VALUE_PCT` and `VEHICLE_VOLATILITY` in `lease_engine/presets.py`. `build_forecast` also updates the files in `data/`, so copy its values at the same time.
 
 ## Code
 
@@ -66,13 +67,16 @@ Copy the printed values into `RETURN_CURVE`, `EXPECTED_MARKET_VALUE_PCT`, `CONTR
 | `lease_engine/deal.py` | Inputs, validation, payment |
 | `lease_engine/schedule.py` | Lease balance and ABS debt by month |
 | `lease_engine/scenarios.py` | Random scenarios and return rates |
+| `lease_engine/forecast.py` | Used-value history and forecast |
 | `lease_engine/profit.py` | Cash flows, profit views, risk measures |
 | `lease_engine/compare.py` | Cash vs. residual, crossover, break-evens |
 | `lease_engine/presets.py` | Starting values and the source of each one |
 | `ui/` | Sidebar, charts, formatting, cached engine calls |
 | `screens/` | The three screens |
 | `scripts/build_return_curve.py` | Builds the return table from the lease ABS data |
-| `scripts/build_market_value.py` | Builds the expected market values from the same data |
+| `scripts/build_forecast.py` | Builds the used-value forecast from the same data |
+| `scripts/build_market_value.py` | Market value by term, used by the forecast |
+| `data/` | Saved used-value history and forecast |
 | `scripts/build_residuals.py` | Builds the starting residuals from the same data |
 | `tests/` | Engine tests and headless app tests |
 

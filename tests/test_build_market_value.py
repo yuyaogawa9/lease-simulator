@@ -33,6 +33,6 @@ def test_recent_market_value_uses_one_term_and_the_latest_12_months():
 
 def test_preset_market_value_falls_with_term_and_is_not_the_base_residual():
     presets = [preset_inputs(term) for term in CONTRACT_RESIDUAL_PCT]
-    values = [inputs.expected_market_value_pct for inputs in presets]
+    values = [inputs.starting_market_value_pct for inputs in presets]
     assert values == sorted(values, reverse=True)
-    assert all(inputs.expected_market_value_pct > inputs.base_residual_pct for inputs in presets)
+    assert all(inputs.starting_market_value_pct > inputs.base_residual_pct for inputs in presets)

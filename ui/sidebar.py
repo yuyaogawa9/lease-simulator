@@ -19,7 +19,8 @@ GROUPS = {
     ],
     "Residual": [
         ("base_residual_pct", "Base residual (% MSRP)", PERCENT, 1.0),
-        ("expected_market_value_pct", "Expected market value (% MSRP)", PERCENT, 1.0),
+        ("starting_market_value_pct", "Market value today (% MSRP)", PERCENT, 1.0),
+        ("market_trend", "Used-value trend (% per year)", PERCENT, 1.0),
     ],
     "Incentives": [
         ("cash_rebate", "Cash rebate ($)", DOLLAR, 250.0),
@@ -42,7 +43,7 @@ GROUPS = {
         ("first_day_depreciation", "First-day depreciation (%)", PERCENT, 1.0),
     ],
     "Uncertainty": [
-        ("market_volatility", "Market-wide used-value volatility (%)", PERCENT, 1.0),
+        ("forecast_width", "Used-value forecast width (%)", PERCENT, 10.0),
         ("vehicle_volatility", "Car-to-car volatility (%)", PERCENT, 1.0),
         ("default_volatility", "Default-rate volatility (%)", PERCENT, 5.0),
         ("used_value_default_correlation", "Used-value/default correlation", NUMBER, 0.1),

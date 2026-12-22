@@ -49,13 +49,13 @@ show_break_even(columns[0], "APR", break_evens["apr"], inputs.apr,
 show_break_even(columns[1], "Base residual (% MSRP)", break_evens["base_residual"],
                 inputs.base_residual_pct,
                 "Base residual at which expected lender profit is zero, with the same market value.")
-show_break_even(columns[2], "Used values vs. expectation", break_evens["used_value_change"], 0.0,
+show_break_even(columns[2], "Used values vs. trend", break_evens["used_value_change"], 0.0,
                 "Market-wide change in used values at which lender profit is zero.")
 
 st.subheader("ABS coverage")
 st.markdown(
     f"ABS debt matches the lease month by month. At maturity it is repaid from the vehicle: used "
-    f"values can land **{abs_balloon_cushion(inputs):.0%}** below expectation before an average "
+    f"values can land **{abs_balloon_cushion(inputs):.0%}** below the trend before an average "
     "returned car no longer covers the ABS balloon.")
 coverage = abs_coverage(inputs)
 st.dataframe(

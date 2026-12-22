@@ -1,6 +1,8 @@
-"""How bad can it get, and what drives the bad cases?"""
+"""Where could used values land, how bad can it get, and what drives the bad cases?"""
+import numpy as np
 import streamlit as st
 
+from lease_engine.forecast import load_history
 from lease_engine.profit import worst_5pct_average
 from ui import cached, charts
 from ui.formatting import markdown_money, money
@@ -11,6 +13,38 @@ expected = result.lender_profit.mean()
 worst = worst_5pct_average(result.lender_profit)
 
 st.title("Risk")
+st.subheader("Market value vs. contract residual")
+market_value = cached.lease_end_market_value(inputs)
+is_below = market_value < inputs.contract_residual
+shortfall = (inputs.contract_residual - market_value[is_below]).mean() if is_below.any() else 0.0
+low, middle, high = np.quantile(market_value, [0.05, 0.50, 0.95]) / inputs.msrp
+contract_residual_pct = inputs.contract_residual / inputs.msrp
+history = load_history()
+st.markdown(
+    f"The average car is worth less than its contract residual at lease end in "
+    f"**{is_below.mean():.0%} of simulations**. The forecast starts from actual auction prices "
+    f"for the three months to {history.index[-1]:%B %Y}.")
+columns = st.columns(4)
+columns[0].metric("Chance below contract", f"{is_below.mean():.0%}")
+columns[1].metric("Average shortfall when below", money(shortfall),
+                  help="Contract residual less market value per car, before returns and OEM support.")
+columns[2].metric("Middle outcome (% MSRP)", f"{middle:.1%}",
+                  help=f"Contract residual: {contract_residual_pct:.1%}.")
+columns[3].metric("90% range (% MSRP)", f"{low:.0%} to {high:.0%}")
+
+value_range = cached.market_value_range(inputs, [0.05, 0.25, 0.50, 0.75, 0.95]) / inputs.msrp
+left, right = st.columns(2)
+left.plotly_chart(
+    charts.market_value_forecast(
+        history * inputs.starting_market_value_pct, value_range, contract_residual_pct),
+    width="stretch")
+right.plotly_chart(
+    charts.market_value_histogram(market_value / inputs.msrp, contract_residual_pct),
+    width="stretch")
+st.caption("Both charts show the average car. Individual cars vary around it, and the profit "
+           "figures include that. The simulation can only repeat kinds of moves seen since 2017.")
+
+st.subheader("Lender profit")
 st.markdown(
     f"In the worst 5% of scenarios the lender averages **{markdown_money(worst)} per lease**, "
     f"against {markdown_money(expected)} expected. Scenarios vary used values and defaults across "

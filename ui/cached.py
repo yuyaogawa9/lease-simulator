@@ -1,8 +1,9 @@
 """Cached engine calls, so moving between screens does not recalculate."""
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-from lease_engine import compare, profit
+from lease_engine import compare, forecast, profit
 from lease_engine.deal import LeaseInputs
 from lease_engine.scenarios import USED_VALUE_CHANGES, draw_scenarios
 
@@ -10,6 +11,16 @@ from lease_engine.scenarios import USED_VALUE_CHANGES, draw_scenarios
 @st.cache_data(show_spinner=False, max_entries=50)
 def program_result(inputs: LeaseInputs) -> profit.ProgramResult:
     return profit.simulate(inputs, draw_scenarios(inputs))
+
+
+@st.cache_data(show_spinner=False, max_entries=50)
+def lease_end_market_value(inputs: LeaseInputs) -> np.ndarray:
+    return profit.lease_end_market_value(inputs, draw_scenarios(inputs))
+
+
+@st.cache_data(show_spinner=False, max_entries=50)
+def market_value_range(inputs: LeaseInputs, percentiles: list[float]) -> pd.DataFrame:
+    return forecast.market_value_range(inputs, percentiles)
 
 
 @st.cache_data(show_spinner=False, max_entries=50)

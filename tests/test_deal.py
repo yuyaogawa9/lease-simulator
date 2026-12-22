@@ -22,7 +22,7 @@ def test_equal_payment_subvention_matches_the_cash_payment(example):
 
 @pytest.mark.parametrize("field, bad_value", [
     ("msrp", 0.0), ("term_months", 0), ("apr", -0.01), ("base_residual_pct", 1.2),
-    ("advance_rate", 1.1), ("default_rate", -0.1), ("market_volatility", -0.1),
+    ("advance_rate", 1.1), ("default_rate", -0.1), ("forecast_width", -0.1), ("market_trend", -1.0),
     ("used_value_default_correlation", 1.5), ("cash_rebate", -1.0),
     ("support_settlement", "monthly"),
 ])

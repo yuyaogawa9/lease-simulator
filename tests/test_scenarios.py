@@ -29,6 +29,6 @@ def test_return_rate_is_flat_beyond_the_table(example):
 
 def test_fixed_used_value_change_removes_market_uncertainty(example):
     inputs, scenarios = at_used_value_change(example, -0.10)
-    assert inputs.expected_market_value == pytest.approx(0.9 * example.expected_market_value)
-    assert inputs.market_volatility == 0
+    assert inputs.trend_market_value == pytest.approx(0.9 * example.trend_market_value)
+    assert inputs.forecast_width == 0
     assert scenarios.used_value_z.tolist() == [0.0]

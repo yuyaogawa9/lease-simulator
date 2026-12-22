@@ -2,7 +2,9 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from scipy.special import ndtri
 
+from lease_engine import forecast
 from lease_engine.compare import (
     break_even_apr, break_even_base_residual, break_even_used_value_change, compare_offers,
     describe_crossover, find_crossover, mix_curve, nearest_crossing, residual_advantage,
@@ -12,7 +14,17 @@ from lease_engine.profit import simulate, worst_5pct_average
 from lease_engine.scenarios import at_used_value_change, draw_scenarios
 
 
-def test_reproduces_the_design_plan_table(example):
+@pytest.fixture
+def bell_curve_forecast(monkeypatch):
+    """The plan assumed 12% bell-curve volatility over 36 months, growing with the square root of time."""
+    percentiles = np.concatenate([np.logspace(-6, -3, 50), np.linspace(0.002, 0.998, 2_000),
+                                  1 - np.logspace(-3, -6, 50)])
+    volatility = 0.12 * np.sqrt(np.arange(61) / 36)[:, None]
+    table = volatility * ndtri(percentiles) - volatility**2 / 2
+    monkeypatch.setattr(forecast, "_load_forecast", lambda: (percentiles, table))
+
+
+def test_reproduces_the_design_plan_table(example, bell_curve_forecast):
     offers = compare_offers(example, 2_000.0)
     cash, residual = offers.cash_result, offers.residual_result
 
@@ -53,7 +65,7 @@ def test_offers_are_equally_good_at_the_crossover(example):
 
 def test_crossover_message_says_when_the_winner_flips(example):
     message = describe_crossover(example, 2_000.0)
-    assert message.startswith("If used values land as expected, residual support is cheaper.")
+    assert message.startswith("If used values follow the trend, residual support is cheaper.")
     assert "below" in message
 
 

@@ -8,6 +8,7 @@ INK, GRID, AXIS = "#191919", "#e7e7e7", "#c2c2c2"
 OFFER_COLORS = {"Cash": BLUE, "Residual support": ORANGE}
 MONEY_FORMAT = "$,.0f"
 HISTOGRAM_BINS = 60
+MARKET_VALUE_BIN = 0.025  # 2.5 points of MSRP
 
 
 def _style(figure: go.Figure, title: str, x_title: str = "", y_title: str = "") -> go.Figure:
@@ -57,12 +58,64 @@ def profit_histogram(lender_profit: np.ndarray, expected: float, worst: float) -
     return figure.update_yaxes(tickformat=".0%")
 
 
+def market_value_forecast(
+    history: pd.Series, value_range: pd.DataFrame, contract_residual: float,
+) -> go.Figure:
+    """Actual used values, then the forecast; all in % of MSRP."""
+    figure = go.Figure()
+    months = value_range.index.to_timestamp()
+    for low, high, name, fill in (
+        (0.05, 0.95, "90% of simulations", "rgba(37,125,224,0.15)"),
+        (0.25, 0.75, "Middle half", "rgba(37,125,224,0.30)"),
+    ):
+        figure.add_scatter(x=months, y=value_range[low], mode="lines", line_width=0,
+                           showlegend=False, name=f"{low:.0%} are below",
+                           hovertemplate="%{y:.1%}")
+        figure.add_scatter(x=months, y=value_range[high], mode="lines", line_width=0,
+                           fill="tonexty", fillcolor=fill, name=name,
+                           hovertemplate=f"%{{y:.1%}}<extra>{high:.0%} are below</extra>")
+    figure.add_scatter(x=months, y=value_range[0.50], mode="lines", name="Middle outcome",
+                       line={"color": BLUE, "width": 2, "dash": "dot"}, hovertemplate="%{y:.1%}")
+    figure.add_scatter(x=history.index.to_timestamp(), y=history, mode="lines", name="Actual",
+                       line={"color": BLUE, "width": 2}, hovertemplate="%{y:.1%}")
+    figure = _style(figure, "Used values: actual, then forecast", "", "% of MSRP")
+    figure.update_layout(hovermode="x unified", margin_b=60, legend={
+        "y": -0.12, "yanchor": "top", "x": 0, "xanchor": "left", "traceorder": "reversed"})
+    figure.add_hline(y=contract_residual, line_color=INK, line_width=1.5,
+                     annotation_text=f"Contract residual {contract_residual:.1%}",
+                     annotation_position="top left")
+    return figure.update_yaxes(tickformat=".0%")
+
+
+def market_value_histogram(market_value: np.ndarray, contract_residual: float) -> go.Figure:
+    """Both inputs in % of MSRP. A bin edge sits on the residual so each bar is one side of it."""
+    first = np.floor((market_value.min() - contract_residual) / MARKET_VALUE_BIN)
+    last = max(np.ceil((market_value.max() - contract_residual) / MARKET_VALUE_BIN), first + 1)
+    edges = contract_residual + np.arange(first, last + 1) * MARKET_VALUE_BIN
+    counts, _ = np.histogram(market_value, bins=edges)
+    centers = (edges[:-1] + edges[1:]) / 2
+    figure = go.Figure(go.Bar(
+        x=centers, y=counts / len(market_value), customdata=np.column_stack([edges[:-1], edges[1:]]),
+        marker_color=np.where(centers < contract_residual, RED, BLUE),
+        hovertemplate="%{customdata[0]:.1%} to %{customdata[1]:.1%}: "
+                      "%{y:.1%} of simulations<extra></extra>",
+    ))
+    figure = _style(figure, "Market value at lease end (red = below contract residual)",
+                    "% of MSRP", "Share of simulations")
+    figure.update_layout(bargap=0.08)
+    figure.add_vline(x=contract_residual, line_color=INK, line_width=1.5,
+                     annotation_text=f"Contract residual {contract_residual:.1%}",
+                     annotation_position="top right")
+    figure.update_xaxes(tickformat=".0%")
+    return figure.update_yaxes(tickformat=".0%")
+
+
 def used_value_line(curve: pd.DataFrame, column: str, title: str, y_title: str) -> go.Figure:
     figure = go.Figure(go.Scatter(
         x=curve["change"], y=curve[column], mode="lines", line={"color": BLUE, "width": 2},
         hovertemplate="Used values %{x:+.1%}: %{y:$,.0f}<extra></extra>",
     ))
-    figure = _style(figure, title, "Used values vs. expectation", y_title)
+    figure = _style(figure, title, "Used values vs. trend", y_title)
     figure.update_layout(hovermode="x")
     figure.update_xaxes(tickformat="+.0%")
     return figure.update_yaxes(tickformat=MONEY_FORMAT)

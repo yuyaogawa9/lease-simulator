@@ -7,11 +7,11 @@ from dataclasses import dataclass
 UPFRONT = "upfront"
 LEASE_END = "lease_end"
 
-_POSITIVE_FIELDS = ("msrp", "selling_price", "term_months")
+_POSITIVE_FIELDS = ("msrp", "selling_price", "term_months", "starting_market_value_pct")
 _NON_NEGATIVE_FIELDS = (
     "acquisition_fee", "down_payment", "apr", "cash_rebate", "residual_subvention",
     "abs_rate", "required_return", "repo_cost", "insurance_deductible",
-    "market_volatility", "vehicle_volatility", "default_volatility",
+    "forecast_width", "vehicle_volatility", "default_volatility",
     "monthly_servicing_cost", "auction_cost", "disposition_fee",
 )
 _FRACTION_FIELDS = (
@@ -32,7 +32,7 @@ class LeaseInputs:
     apr: float
     # Residual
     base_residual_pct: float
-    expected_market_value_pct: float
+    starting_market_value_pct: float  # lease-end car of this term, at the latest used values
     # Incentives
     cash_rebate: float
     residual_subvention: float
@@ -54,7 +54,8 @@ class LeaseInputs:
     gap_recovery: float
     first_day_depreciation: float
     # Uncertainty
-    market_volatility: float
+    market_trend: float               # yearly change in used values
+    forecast_width: float             # 1 = as simulated from history, 0 = no uncertainty
     vehicle_volatility: float
     default_volatility: float
     used_value_default_correlation: float
@@ -81,8 +82,10 @@ class LeaseInputs:
         return self.base_residual + self.residual_subvention
 
     @property
-    def expected_market_value(self) -> float:
-        return self.expected_market_value_pct * self.msrp
+    def trend_market_value(self) -> float:
+        """Average market value at lease end if used values just follow the trend."""
+        growth = (1 + self.market_trend) ** (self.term_months / 12)
+        return self.starting_market_value_pct * growth * self.msrp
 
     @property
     def net_cap_cost(self) -> float:
@@ -102,8 +105,8 @@ def _validate_ranges(inputs: LeaseInputs) -> None:
     for name in _FRACTION_FIELDS:
         value = getattr(inputs, name)
         _require(0 <= value <= 1, name, value, "must be between 0 and 1")
-    value = inputs.expected_market_value_pct
-    _require(value > 0, "expected_market_value_pct", value, "must be above 0")
+    value = inputs.market_trend
+    _require(value > -1, "market_trend", value, "must be above -100%")
     value = inputs.used_value_default_correlation
     _require(-1 <= value <= 1, "used_value_default_correlation", value, "must be between -1 and 1")
     value = inputs.support_settlement

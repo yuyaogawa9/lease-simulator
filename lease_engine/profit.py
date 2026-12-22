@@ -7,9 +7,10 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from scipy.special import ndtri
+from scipy.special import ndtr, ndtri
 
 from lease_engine.deal import UPFRONT, LeaseInputs, monthly_payment
+from lease_engine.forecast import simulated_changes
 from lease_engine.scenarios import (
     USED_VALUE_CHANGES, Scenarios, at_used_value_change, return_rate,
 )
@@ -137,19 +138,26 @@ def _payments_after_signing(inputs: LeaseInputs) -> np.ndarray:
 
 def _vehicle_value_path(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:
     """Average vehicle value in months 1..term, by scenario."""
-    elapsed = np.arange(1, inputs.term_months + 1)[:, None] / inputs.term_months
+    months = np.arange(1, inputs.term_months + 1)
+    elapsed = months[:, None] / inputs.term_months
     starting_value = inputs.selling_price * (1 - inputs.first_day_depreciation)
-    expected = starting_value * (inputs.expected_market_value / starting_value) ** elapsed
-    volatility = inputs.market_volatility * np.sqrt(elapsed)
-    return expected * np.exp(volatility * scenarios.used_value_z - volatility**2 / 2)
+    on_trend = starting_value * (inputs.trend_market_value / starting_value) ** elapsed
+    return on_trend * simulated_changes(inputs, months, ndtr(scenarios.used_value_z))
+
+
+def lease_end_market_value(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:
+    """Average market value of cars reaching maturity, by scenario."""
+    percentiles = ndtr(scenarios.used_value_z)
+    changes = simulated_changes(inputs, np.array([inputs.term_months]), percentiles)
+    return inputs.trend_market_value * changes[0]
 
 
 def _maturity_market_values(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:
     """Market value at maturity, shape (scenarios, VEHICLE_POINTS)."""
     vehicle_z = ndtri((np.arange(VEHICLE_POINTS) + 0.5) / VEHICLE_POINTS)
-    market, vehicle = inputs.market_volatility, inputs.vehicle_volatility
-    log_shock = market * scenarios.used_value_z[:, None] + vehicle * vehicle_z[None, :]
-    return inputs.expected_market_value * np.exp(log_shock - (market**2 + vehicle**2) / 2)
+    volatility = inputs.vehicle_volatility
+    vehicle_spread = np.exp(volatility * vehicle_z - volatility**2 / 2)
+    return lease_end_market_value(inputs, scenarios)[:, None] * vehicle_spread
 
 
 def _maturity_outcome(inputs: LeaseInputs, scenarios: Scenarios) -> _MaturityOutcome:
@@ -269,8 +277,8 @@ def severity_profile(inputs: LeaseInputs, scenarios: Scenarios) -> pd.DataFrame:
 
 
 def abs_balloon_cushion(inputs: LeaseInputs) -> float:
-    """Fall in used values, from expectation, at which an average car just repays the ABS balloon."""
-    return 1 - build_schedule(inputs).abs_debt[-1] / inputs.expected_market_value
+    """Fall in used values, from the trend, at which an average car just repays the ABS balloon."""
+    return 1 - build_schedule(inputs).abs_debt[-1] / inputs.trend_market_value
 
 
 def used_value_curve(inputs: LeaseInputs) -> pd.DataFrame:

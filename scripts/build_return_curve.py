@@ -65,6 +65,20 @@ def sold_cars(leases: pd.DataFrame) -> pd.DataFrame:
     return leases[leases["is_returned"] & price_to_msrp.between(*SALE_PRICE_TO_MSRP)]
 
 
+def price_effects(
+    sold: pd.DataFrame, market_keys: list[str],
+) -> tuple[pd.Series, pd.Series, pd.Series]:
+    """Split log(sale price / MSRP) into a vehicle effect, a market effect and what is left."""
+    log_price = np.log(sold["sale_price"] / sold["msrp"])
+    vehicle_groups = sold.groupby(VEHICLE_KEYS).ngroup()
+    market_groups = sold.groupby(market_keys).ngroup()
+    market = pd.Series(0.0, index=sold.index)
+    for _ in range(FIT_ROUNDS):
+        vehicle = (log_price - market).groupby(vehicle_groups).transform("mean")
+        market = (log_price - vehicle).groupby(market_groups).transform("mean")
+    return vehicle, market, log_price - vehicle - market
+
+
 def add_market_value(leases: pd.DataFrame) -> pd.DataFrame:
     """Estimate every car's auction value the same way, whether it was returned or bought.
 
@@ -72,14 +86,8 @@ def add_market_value(leases: pd.DataFrame) -> pd.DataFrame:
     fitted on returned cars. Cars whose model or quarter never sold are dropped.
     """
     sold = sold_cars(leases)
-    log_price = np.log(sold["sale_price"] / sold["msrp"])
-    vehicle_groups = sold.groupby(VEHICLE_KEYS).ngroup()
-    market_groups = sold.groupby(MARKET_KEYS).ngroup()
-    market = pd.Series(0.0, index=sold.index)
-    for _ in range(FIT_ROUNDS):
-        vehicle = (log_price - market).groupby(vehicle_groups).transform("mean")
-        market = (log_price - vehicle).groupby(market_groups).transform("mean")
-    noise_variance = (log_price - vehicle - market).var()
+    vehicle, market, unexplained = price_effects(sold, MARKET_KEYS)
+    noise_variance = unexplained.var()
 
     effects = sold.assign(vehicle_effect=vehicle, market_effect=market)
     leases = leases.join(effects.groupby(VEHICLE_KEYS)["vehicle_effect"].first(), on=VEHICLE_KEYS)

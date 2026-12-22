@@ -5,7 +5,7 @@ from streamlit.testing.v1 import AppTest
 from lease_engine.compare import compare_offers
 from lease_engine.deal import monthly_payment
 from lease_engine.presets import CONTRACT_RESIDUAL_PCT, preset_inputs
-from lease_engine.profit import simulate
+from lease_engine.profit import lease_end_market_value, simulate
 from lease_engine.scenarios import draw_scenarios
 from ui.formatting import markdown_money, money
 from ui.sidebar import GROUPS
@@ -37,6 +37,14 @@ def test_profitability_shows_engine_values():
     app = open_screen(SCREENS[0])
     assert metric(app, "Monthly payment") == f"${monthly_payment(inputs):,.2f}"
     assert metric(app, "Lender profit") == money(result.lender_profit.mean())
+
+
+def test_risk_shows_the_chance_of_ending_below_contract():
+    inputs = preset_inputs(36)
+    market_value = lease_end_market_value(inputs, draw_scenarios(inputs))
+    app = open_screen(SCREENS[1])
+    chance = (market_value < inputs.contract_residual).mean()
+    assert metric(app, "Chance below contract") == f"{chance:.0%}"
 
 
 def test_comparison_shows_engine_values():

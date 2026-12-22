@@ -21,7 +21,7 @@ def riskless(example):
     """Every lessee pays in full and buys the car; no fees, costs or uncertainty."""
     return replace(
         example, acquisition_fee=0.0, default_rate=0.0, total_loss_rate=0.0,
-        market_volatility=0.0, vehicle_volatility=0.0, default_volatility=0.0,
+        forecast_width=0.0, vehicle_volatility=0.0, default_volatility=0.0,
         monthly_servicing_cost=0.0, auction_cost=0.0, required_return=example.abs_rate,
         return_curve=((-0.1, 0.0), (0.1, 0.0)),
     )
