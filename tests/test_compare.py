@@ -53,7 +53,7 @@ def test_offers_are_equally_good_at_the_crossover(example):
 
 def test_crossover_message_says_when_the_winner_flips(example):
     message = describe_crossover(example, 2_000.0)
-    assert message.startswith("Residual support is cheaper")
+    assert message.startswith("If used values land as expected, residual support is cheaper.")
     assert "below" in message
 
 

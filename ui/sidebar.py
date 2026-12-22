@@ -102,7 +102,7 @@ def _settlement_entry(preset: LeaseInputs) -> str:
 
 def _return_curve_entry(preset: LeaseInputs) -> tuple[tuple[float, float], ...]:
     severity_column, rate_column = "Market vs. contract (%)", "Return rate (%)"
-    st.caption("\\* " + SOURCES["return_curve"].note)
+    st.caption(SOURCES["return_curve"].note)
     table = pd.DataFrame(preset.return_curve, columns=[severity_column, rate_column]) * 100
     edited = st.data_editor(
         table.round(1), num_rows="dynamic", hide_index=True,

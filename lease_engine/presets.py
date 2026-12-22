@@ -9,9 +9,10 @@ CONTRACT_RESIDUAL_PCT = {24: 0.65, 36: 0.57, 39: 0.54, 48: 0.49, 60: 0.41}
 RESIDUAL_ENHANCEMENT_PCT = 0.082
 MSRP = 40_150.0
 
+# From scripts/build_return_curve.py, using the master dataset of 2026-10-11.
 RETURN_CURVE = (
-    (-0.30, 0.90), (-0.20, 0.75), (-0.10, 0.55), (0.0, 0.35),
-    (0.10, 0.20), (0.20, 0.12), (0.30, 0.08),
+    (-0.30, 0.974), (-0.20, 0.895), (-0.10, 0.684), (0.0, 0.367),
+    (0.10, 0.157), (0.20, 0.078), (0.30, 0.063),
 )
 
 
@@ -53,9 +54,9 @@ SOURCES = {
     "abs_rate": _placeholder("All-in cost of ABS debt, including issuance costs."),
     "advance_rate": _placeholder("ABS debt as a share of securitized value."),
     "required_return": _placeholder("Annual return required on the part ABS does not fund."),
-    "return_curve": _placeholder(
-        "Gives about 40% returns when market value is close to the contract residual, near the "
-        "38% seen for Nissan/Infiniti. Returns are higher when market value starts lower."),
+    "return_curve": _data(
+        "From 865,000 Nissan, GM, Ford and Toyota leases that ended near maturity in 2023-2026. "
+        "Return rates differ by maker and were higher before 2021; see DECISIONS.md."),
     "default_rate": _data(
         "Lifetime rate: repossessions among leases with a known outcome. Probably low, "
         "because some repossessions are uncoded."),

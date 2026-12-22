@@ -28,7 +28,7 @@ Why the simulator works the way it does, and where its results should not be tru
 - **Offers are compared at the same monthly payment.** Residual support is sized as `cash x (1/term + MF) / (1/term - MF)`, where MF is the money factor.
 - **Both offers use the same random scenarios** (10,000 draws, fixed seed), so the gap between them is not sampling noise.
 - **Equal payment does not mean equal offers.** Residual support raises the customer's buyout price. The model does not include any effect of this on sales.
-- **The crossover and used-value break-even test one market level at a time.** They switch off market-wide and default uncertainty. They can therefore disagree slightly with the averages over all scenarios.
+- **The crossover and used-value break-even test one market level at a time.** They switch off market-wide and default uncertainty. They can therefore disagree with the averages over all scenarios. At the 48-month starting values, cash is cheaper if used values land as expected, but residual support is slightly better on average.
 
 ## Results that may look wrong but are not
 
@@ -38,7 +38,7 @@ Why the simulator works the way it does, and where its results should not be tru
 
 ## Starting values
 
-Values marked with `*` in the app are placeholders, not estimates. The rest come from `auto_abs_lease/finding.md`, with these limits:
+Values marked with `*` in the app are placeholders, not estimates. The return table is described below. The rest come from `auto_abs_lease/finding.md`, with these limits:
 
 | Value | Limit |
 |---|---|
@@ -47,7 +47,52 @@ Values marked with `*` in the app are placeholders, not estimates. The rest come
 | Default rate, 1.4% | Probably low: some repossessions are not coded as such |
 | Total-loss rate, 3.4% | Probably high: it covers all "other" terminations |
 
-**Replace the ABS rate, volatilities and return table before relying on any result.** These are placeholders.
+**Replace the ABS rate, volatilities and expected market value before relying on any result.** These are placeholders. Expected market value starts equal to the base residual, about 14% below the contract residual at 36 months. In the lease data, the typical gap ranged from 16% below (2017) to 24% above (2021), and was 6% below in 2026.
+
+## Return table
+
+Built by `scripts/build_return_curve.py` from the lease ABS master dataset of 2026-10-11.
+
+**Method**
+
+1. Keep leases that ended between 3 months before and 6 months after scheduled maturity. `terminationIndicator` 2 is a return and 1 is a buyout. This leaves 2.3 million leases that ended in 2017-26.
+2. Estimate each car's auction value from its MSRP, make, model, age, and the market for that make in that quarter. The estimate is fitted on returned cars and used for returned and bought cars alike.
+3. For the 865,000 leases that ended in 2023-26, take the share returned at each level of market value relative to contract residual. The end rows include everything beyond them.
+
+On returned cars held out of the fit, the average error was about $1,660, or 8%, with almost no bias in any year.
+
+**Why 2023-26 only?** Customers returned far more cars in earlier years, and 2021-22 used values were unusual. Recent behavior is the better guide for pricing new leases. Market values are still estimated from sales in all years.
+
+**Makers used:** Nissan/Infiniti, GM, Ford/Lincoln and Toyota. Left out:
+
+- **VW/Audi:** 44% of cars coded as returned sold for almost exactly the contract residual, against about 11% for other makers. The code appears to include buyouts.
+- **Mercedes-Benz:** never uses the return code.
+- **BMW:** too few coded terminations.
+
+**Why not the sale price on bought cars?** It is the buyout price, not a market value. **Why not `uvpm`?** It has no input for market conditions over time.
+
+**Limits**
+
+- **Behavior may keep changing.** With market value equal to the contract residual, 70% of customers returned the car in 2017-20, 44% in 2021-22 and 37% in 2023-26. Within 2023-26 it ranged from 21% (2023) to 45% (2025).
+- **Makers differ.** With market value equal to the contract residual, 2023-26 return rates were 55% for Ford, 35% for GM, 27% for Nissan and 8% for Toyota. Toyota was 50% across all years, and the reason for its drop has not been checked; it could be a change in reporting.
+- **Bought cars are probably undervalued,** because sale prices exist only for returned cars. If bought cars were really worth 5% more, the return rate at equal value would be 51% instead of 37%.
+- **Uncoded terminations are ignored.** Accounts without a termination code may behave differently.
+
+**Effect on the 36-month starting deal, $2,000 incentive**
+
+| Return table | Expected lender profit | Residual support vs. cash, combined |
+|---|---|---|
+| Old placeholder | -$1,124 | $408 better |
+| **2023-26 (used)** | **-$1,258** | **$270 better** |
+| All years | -$1,250 | $234 better |
+| 2017-20 | -$1,188 | $2 worse |
+| 2023-26, Ford only | -$1,250 | $155 better |
+| 2023-26, GM only | -$1,235 | $335 better |
+| 2023-26, Nissan only | -$1,269 | $278 better |
+| 2023-26, Toyota only | -$815 | $794 better |
+| 2023-26, bought cars worth 5% more | -$1,318 | $205 better |
+
+Apart from Toyota, lender profit barely depends on the choice of table. The cash vs. residual answer does.
 
 ## App structure
 

@@ -85,14 +85,14 @@ def describe_crossover(inputs: LeaseInputs, cash_equivalent: float) -> str:
     if cash_equivalent == 0:
         return "Both offers are identical: there is no incentive to compare."
     is_residual_cheaper = residual_advantage(inputs, cash_equivalent, 0.0) > 0
-    winner = "Residual support" if is_residual_cheaper else "Cash"
+    winner = "residual support" if is_residual_cheaper else "cash"
+    verdict = f"If used values land as expected, {winner} is cheaper."
     crossover = find_crossover(inputs, cash_equivalent)
     if crossover is None:
         limit = f"{USED_VALUE_CHANGES[-1]:.0%}"
-        return f"{winner} is cheaper. No crossover found for used-value changes up to ±{limit}."
+        return f"{verdict} No crossover found for used-value changes up to ±{limit}."
     direction = "below" if crossover < 0 else "above"
-    return (f"{winner} is cheaper unless used values land more than "
-            f"{abs(crossover):.1%} {direction} expectation.")
+    return f"{verdict} That flips if they land more than {abs(crossover):.1%} {direction} expectation."
 
 
 def break_even_apr(inputs: LeaseInputs) -> float | None:

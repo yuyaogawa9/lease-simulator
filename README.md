@@ -47,6 +47,16 @@ All amounts are dollars per lease, as present values at signing.
 .venv/bin/pytest
 ```
 
+## Updating the return table
+
+The return table comes from the lease ABS master dataset, which is not in this repo. To rebuild it, save the dataset as `~/lease-abs-data/processed/master_dataset.parquet`, then run:
+
+```bash
+.venv/bin/python -m scripts.build_return_curve
+```
+
+Copy the printed rates into `RETURN_CURVE` in `lease_engine/presets.py`.
+
 ## Code
 
 | Path | Purpose |
@@ -59,6 +69,7 @@ All amounts are dollars per lease, as present values at signing.
 | `lease_engine/presets.py` | Starting values and the source of each one |
 | `ui/` | Sidebar, charts, formatting, cached engine calls |
 | `screens/` | The three screens |
+| `scripts/build_return_curve.py` | Builds the return table from the lease ABS data |
 | `tests/` | Engine tests and headless app tests |
 
 Model choices and limitations are in [DECISIONS.md](DECISIONS.md).
