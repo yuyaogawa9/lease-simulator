@@ -129,7 +129,7 @@ def used_value_line(curve: pd.DataFrame, column: str, title: str, y_title: str) 
 
 def severity_bars(profile: pd.DataFrame, column: str, title: str, value_format: str) -> go.Figure:
     figure = go.Figure(go.Bar(
-        x=profile["severity"], y=profile[column], marker_color=BLUE,
+        x=profile["severity"], y=profile[column], marker_color=np.where(profile[column] < 0, RED, BLUE),
         hovertemplate="%{x}: %{y:" + value_format + "}<extra></extra>",
     ))
     figure = _style(figure, title, "Market value vs. contract residual")

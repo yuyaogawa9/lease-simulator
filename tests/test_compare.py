@@ -1,10 +1,11 @@
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.special import ndtri
 
-from lease_engine import forecast
+from lease_engine import forecast, profit
 from lease_engine.compare import (
     break_even_apr, break_even_base_residual, break_even_used_value_change, compare_offers,
     describe_crossover, find_crossover, mix_curve, nearest_crossing, residual_advantage,
@@ -15,16 +16,21 @@ from lease_engine.scenarios import at_used_value_change, draw_scenarios
 
 
 @pytest.fixture
-def bell_curve_forecast(monkeypatch):
-    """The plan assumed 12% bell-curve volatility over 36 months, growing with the square root of time."""
+def design_plan_model(monkeypatch):
+    """The plan assumed 12% bell-curve volatility over 36 months, growing with the square root of time.
+
+    It had no seasonal pattern and no cap on gains from returned cars.
+    """
     percentiles = np.concatenate([np.logspace(-6, -3, 50), np.linspace(0.002, 0.998, 2_000),
                                   1 - np.logspace(-3, -6, 50)])
     volatility = 0.12 * np.sqrt(np.arange(61) / 36)[:, None]
     table = volatility * ndtri(percentiles) - volatility**2 / 2
     monkeypatch.setattr(forecast, "_load_forecast", lambda: (percentiles, table))
+    monkeypatch.setattr(forecast, "_seasonal_pattern", lambda: pd.Series(0.0, index=range(1, 13)))
+    monkeypatch.setattr(profit, "MAX_RETURN_GAIN", np.inf)
 
 
-def test_reproduces_the_design_plan_table(example, bell_curve_forecast):
+def test_reproduces_the_design_plan_table(example, design_plan_model):
     offers = compare_offers(example, 2_000.0)
     cash, residual = offers.cash_result, offers.residual_result
 

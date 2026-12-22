@@ -36,7 +36,8 @@ All amounts are dollars per lease, as present values at signing.
 | Lender profit | Net profit less the required return on the part ABS does not fund |
 | OEM incentive cost | Cash rebate plus residual support paid by the manufacturer |
 | Combined | Lender profit less OEM incentive cost; excludes the OEM's vehicle margin |
-| Trend | Your view of the yearly change in used values; the forecast is centered on it |
+| Trend | Your view of the yearly change in used values; the forecast is centered on it, plus the usual seasonal pattern |
+| Gain or loss per returned car | Market value less contract residual, before OEM support. Negative is a loss; gains are capped at 30% of the residual |
 | Severity | Market value compared with contract residual at lease end |
 | Worst 5% average | Average result across the worst 5% of scenarios |
 | Base residual | Residual before any OEM support; ABS debt is sized on this |

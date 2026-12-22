@@ -19,7 +19,9 @@ Why the simulator works the way it does, and where its results should not be tru
 ## Used values, returns and residual losses
 
 - **Return rates depend on severity,** which is market value divided by contract residual, minus 1. The table is interpolated between rows and held flat beyond the first and last rows.
-- **The lender gets no upside.** When a car is worth more than the residual and the customer buys it, the lender receives the residual only.
+- **No upside when the customer buys.** The lender receives the residual only.
+- **A gain when a car worth more than its residual is returned.** This is rare: about 6% to 8% of customers do it when the car is worth at least 20% more. The gain is market value less residual, and the Risk screen shows it as a positive result per returned car.
+- **Gains are capped at 30% of the contract residual** (`MAX_RETURN_GAIN` in `lease_engine/profit.py`). The return table pools everything beyond 30%, so it says little about cars above that. Without the cap, the "Above 30%" group averaged $12,100 per returned car at 36 months, and single simulated cars earned up to 178% of the residual. With it, the most is $7,420. The cap is a judgment, not an estimate: compare it with actual sale proceeds on cars returned above their residual. Losses are not capped.
 - **Two kinds of used-value uncertainty.** Market-wide moves come from the forecast below. They hit every car and do not average out. Car-to-car variation does average out, but still matters because customers return the cars that are worth less.
 - **Lease-end support covers actual shortfalls on returned cars,** up to the subvention. With upfront support, the OEM pays the present value at signing and the lender keeps the risk.
 
@@ -60,7 +62,7 @@ Built by `scripts/build_residuals.py` from the lease ABS master dataset of 2026-
 | 48 months | 52.0% | 44.0% | 49,310 |
 | 60 months | 37.4% | 37.4% | 30 |
 
-- **Recent leases, because residuals have risen.** The earlier starting value, 57% at 36 months, was a median across all years and makers. Combined with current market values, it made the starting deal look better than it should: the expected lender loss would be $355 instead of $909.
+- **Recent leases, because residuals have risen.** The earlier starting value, 57% at 36 months, was a median across all years and makers. Combined with current market values, it made the starting deal look better than it should: the expected lender loss would be $355 instead of $909 (both from before gains were capped).
 - **The subvention is the gap between the two medians.** It is not the median of each lease's own gap.
 - **The 60-month values are weak.** They rest on 30 leases, almost all Toyota and none with residual support.
 - **Makers differ.** The 36-month contract residual was 58% for Ford, 62% for GM and Nissan, and 67% for Toyota.
@@ -73,7 +75,7 @@ Built by `scripts/build_forecast.py` from the lease ABS master dataset of 2026-1
 |---|---|---|---|---|---|
 | 24 months | 61.3% | 59.8% | 51% to 84% | 70.0% | 79% |
 | 36 months | 56.8% | 55.6% | 45% to 82% | 61.6% | 68% |
-| 39 months | 55.6% | 54.8% | 43% to 82% | 61.0% | 68% |
+| 39 months | 55.6% | 52.5% | 42% to 78% | 61.0% | 73% |
 | 48 months | 50.6% | 50.1% | 38% to 79% | 52.0% | 56% |
 | 60 months (weak) | 42.9% | 43.0% | 31% to 70% | 37.4% | 27% |
 
@@ -85,9 +87,12 @@ Values are % of MSRP for the average car. "Market value today" is what a car com
 2. **Starting point.** Take the average value of 36-month leases that ended in the latest 12 months, 59.5%, and move it by the index to the average of June-August 2026, which is 4.6% lower. Three months are used because August alone has few sales. Other terms are scaled from 36 months using how sale prices differ by term for the same model and market.
 3. **Simulation.** Join randomly chosen 12-month stretches of the index into 100,000 paths of 60 months. The average change for each calendar month is removed first, so neither the past trend nor the yearly price cycle counts as risk.
 4. **Engine.** Save the percentiles for each month. The engine's 10,000 scenarios draw from them, including for repossessions and total losses during the term.
+5. **Season.** Add the yearly price cycle back to every percentile. For each calendar month, take the median change in the index, remove the average so no trend is left, and add the months up. `lease_engine/forecast.py` does this from the saved history.
 
 **Choices**
 
+- **Season: a March peak about 6.5% above the December low.** The median is used so the 2021 spring boom does not set the pattern. Leaving out 2020-22 and using averages gives almost the same result, 5.6%. The season is not scaled by the forecast width.
+- **The season changes profit only when a lease ends in a different month from the forecast start.** Terms of 24, 36, 48 and 60 months end in August, where the forecast starts. A 39-month lease ends in November, when values are typically 4.1% lower, which raises its expected lender loss from about $965 to $1,258.
 - **No trend.** Nine years dominated by one spike cannot support a trend estimate, so it is an input that starts at 0%. Used values fell about 4% a year over the latest three years.
 - **History is replayed, not fitted to a bell curve.** Most large moves were increases. A symmetric curve either overstates the falls or misses the upside. Car-to-car variation, 9.9%, is still a bell curve: it is the spread of 2023-26 auction prices for the same model and age.
 - **The middle outcome is below the average outcome.** The 2021 spike gives the forecast a long upper tail: at 36 months the middle is 55.6% and the average is 59.0%.
@@ -97,21 +102,21 @@ Values are % of MSRP for the average car. "Market value today" is what a car com
 - **It can only repeat what happened since 2017.** A fall worse than any in that period cannot appear. Use the trend or the forecast width to test one.
 - **Backtest.** Forecasts made with only the data available at the time held 81% of actual 36-month outcomes inside the 90% range (37 starting months, August 2020 to August 2023). Every miss was above the range, from the 2021 boom. These periods overlap heavily, so this is weak evidence.
 - **The history is short.** It covers about three separate 36-month periods, so the width of the range is itself uncertain.
-- **The lease is assumed to start in August 2026,** the last month of data.
+- **The lease is assumed to start in August 2026,** the last month of data. The starting value is the June-August average, which is seasonally about 0.6% above August alone; this is not adjusted.
 - **Makers differ,** in both level and movement. The 36-month average over the latest 12 months was 56% for Ford, 60% for GM and Nissan, and 64% for Toyota.
 - **Prices come from returned cars only,** which probably understates the 2021-22 peak, when few cars were returned.
-- **The 60-month values are weak.** They rest on 360 sales, nearly all of them Nissans sold in 2018-20. The 60-month deal starts out profitable, but do not rely on it.
+- **The 60-month values are weak.** They rest on 360 sales, nearly all of them Nissans sold in 2018-20. The 60-month deal starts out near break-even, but do not rely on it.
 
 **Effect on the 36-month starting deal, $2,000 incentive**
 
 | Forecast | Chance below contract | Expected lender profit | Lender's worst 5% average | Residual support vs. cash, combined |
 |---|---|---|---|---|
-| **No trend (used)** | **68%** | **-$909** | **-$4,043** | **$579 better** |
-| Up 4% a year | 46% | -$208 | -$2,375 | $1,023 better |
-| Down 4% a year | 81% | -$2,002 | -$5,665 | $167 better |
-| Half the width | 77% | -$603 | -$1,972 | $653 better |
-| 1.5 times the width | 64% | -$1,264 | -$5,943 | $531 better |
-| Starting from the 12-month average, 59.5% | 61% | -$590 | -$3,382 | $758 better |
+| **No trend (used)** | **68%** | **-$930** | **-$4,046** | **$602 better** |
+| Up 4% a year | 46% | -$256 | -$2,378 | $1,065 better |
+| Down 4% a year | 81% | -$2,011 | -$5,668 | $177 better |
+| Half the width | 77% | -$606 | -$1,975 | $660 better |
+| 1.5 times the width | 64% | -$1,330 | -$5,945 | $566 better |
+| Starting from the 12-month average, 59.5% | 61% | -$620 | -$3,385 | $787 better |
 
 ## Return table
 
@@ -144,6 +149,8 @@ On returned cars held out of the fit, the average error was about $1,660, or 8%,
 
 **Effect on the 36-month starting deal, $2,000 incentive**
 
+These figures are from before gains were capped and the season was added. The table in use now gives -$930 and $602 better; the others need the ABS dataset to rerun.
+
 | Return table | Expected lender profit | Residual support vs. cash, combined |
 |---|---|---|
 | **2023-26 (used)** | **-$909** | **$579 better** |
@@ -155,7 +162,7 @@ On returned cars held out of the fit, the average error was about $1,660, or 8%,
 | 2023-26, Toyota only | -$624 | $995 better |
 | 2023-26, bought cars worth 5% more | -$995 | $544 better |
 
-A table with more returns can show a smaller loss. When a car is worth more than its contract residual, the lender keeps the gain if it is returned, but not if it is bought.
+A table with more returns can show a smaller loss. When a car is worth more than its contract residual, the lender keeps the gain (up to the cap) if it is returned, but not if it is bought.
 
 ## App structure
 

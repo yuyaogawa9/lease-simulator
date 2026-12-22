@@ -5,7 +5,7 @@ import pytest
 
 from lease_engine.deal import monthly_payment
 from lease_engine.profit import (
-    abs_balloon_cushion, abs_coverage, severity_profile, simulate, used_value_curve,
+    MAX_RETURN_GAIN, abs_balloon_cushion, abs_coverage, severity_profile, simulate, used_value_curve,
     worst_5pct_average,
 )
 from lease_engine.scenarios import at_used_value_change, draw_scenarios
@@ -117,6 +117,23 @@ def test_severity_profile_accounts_for_every_lease(example):
     profile = severity_profile(example, draw_scenarios(example))
     assert profile["share_of_leases"].sum() == pytest.approx(1.0)
     assert (profile["return_rate"].diff().dropna() <= 1e-9).all()
+
+
+def test_cars_returned_above_the_residual_earn_a_capped_gain(example):
+    profile = severity_profile(example, draw_scenarios(example)).set_index("severity")
+    per_car = profile["result_per_returned_car"]
+    assert (per_car[["Below -30%", "-30 to -20%", "-20 to -10%", "-10 to 0%"]] < 0).all()
+    assert (per_car[["0 to 10%", "10 to 20%", "20 to 30%", "Above 30%"]] > 0).all()
+    assert per_car.max() == pytest.approx(MAX_RETURN_GAIN * example.contract_residual)
+
+
+def test_severity_profile_adds_up_to_the_residual_result_in_profit(example):
+    inputs = replace(example, default_rate=0.0, total_loss_rate=0.0)
+    scenarios = draw_scenarios(inputs)
+    discount = (1 + inputs.abs_rate / 12) ** -inputs.term_months
+    in_profit = simulate(inputs, scenarios).drivers["Residual result"].mean()
+    in_table = severity_profile(inputs, scenarios)["result_per_lease"].sum()
+    assert in_table * discount == pytest.approx(in_profit)
 
 
 def test_balloon_cushion_is_the_drop_that_leaves_market_value_equal_to_the_balloon(example):
