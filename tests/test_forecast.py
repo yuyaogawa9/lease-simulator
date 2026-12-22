@@ -1,9 +1,12 @@
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 
-from lease_engine.forecast import load_history, market_value_range, simulated_changes
+from lease_engine.forecast import (
+    load_history, market_value_range, seasonal_factor, simulated_changes,
+)
 from lease_engine.profit import lease_end_market_value
 from lease_engine.scenarios import draw_scenarios
 
@@ -26,6 +29,24 @@ def test_trend_compounds_yearly(example):
     expected = example.starting_market_value_pct * example.msrp * 0.96**3
     assert market_value_range(certain, PERCENTILES).iloc[-1].tolist() == pytest.approx([expected] * 3)
     assert certain.trend_market_value == pytest.approx(expected)
+
+
+def test_season_peaks_in_spring_bottoms_in_winter_and_repeats_yearly():
+    months = np.arange(1, 13)
+    season = seasonal_factor(months)
+    calendar_month = pd.PeriodIndex(load_history().index[-1] + months).month
+    assert calendar_month[season.argmax()] in (3, 4, 5)
+    assert calendar_month[season.argmin()] in (11, 12)
+    assert 1.03 < season.max() / season.min() < 1.10
+    assert seasonal_factor(np.array([0, 36])).tolist() == pytest.approx([1, 1])
+    np.testing.assert_allclose(seasonal_factor(months + 12), season)
+
+
+def test_season_does_not_depend_on_the_width(example):
+    certain = replace(example, forecast_width=0.0)
+    months = np.arange(37)
+    np.testing.assert_allclose(
+        simulated_changes(certain, months, np.array([0.5]))[:, 0], seasonal_factor(months))
 
 
 def test_width_scales_the_range(example):

@@ -39,7 +39,10 @@ def monthly_changes(sold: pd.DataFrame, market: pd.Series, maker_weights: pd.Ser
 
 
 def remove_trend_and_season(changes: pd.Series) -> pd.Series:
-    """Drop each calendar month's average change, so neither is mistaken for risk."""
+    """Drop each calendar month's average change, so neither is mistaken for risk.
+
+    lease_engine/forecast.py adds the season back.
+    """
     return changes - changes.groupby(changes.index.month).transform("mean")
 
 

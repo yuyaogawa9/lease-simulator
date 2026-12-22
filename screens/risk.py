@@ -3,7 +3,7 @@ import numpy as np
 import streamlit as st
 
 from lease_engine.forecast import load_history
-from lease_engine.profit import worst_5pct_average
+from lease_engine.profit import MAX_RETURN_GAIN, worst_5pct_average
 from ui import cached, charts
 from ui.formatting import markdown_money, money
 
@@ -42,7 +42,8 @@ right.plotly_chart(
     charts.market_value_histogram(market_value / inputs.msrp, contract_residual_pct),
     width="stretch")
 st.caption("Both charts show the average car. Individual cars vary around it, and the profit "
-           "figures include that. The simulation can only repeat kinds of moves seen since 2017.")
+           "figures include that. The forecast follows the usual yearly price cycle: high in "
+           "spring, low in December. The simulation can only repeat kinds of moves seen since 2017.")
 
 st.subheader("Lender profit")
 st.markdown(
@@ -67,13 +68,14 @@ right.plotly_chart(
 
 st.subheader("Returns by severity")
 st.caption("Severity is market value compared with contract residual at lease end. "
-           "Losses are before any OEM support.")
+           "Results are before any OEM support. Negative is a loss; a returned car worth more "
+           f"than its residual earns a gain, capped at {MAX_RETURN_GAIN:.0%} of the residual.")
 profile = cached.severity_profile(inputs)
 left, right = st.columns(2)
 left.plotly_chart(
     charts.severity_bars(profile, "return_rate", "Return rate", ".0%"), width="stretch")
 right.plotly_chart(
-    charts.severity_bars(profile, "loss_per_lease", "Contribution to residual loss ($ per lease)", "$,.0f"),
+    charts.severity_bars(profile, "result_per_lease", "Contribution to residual result ($ per lease)", "$,.0f"),
     width="stretch")
 st.dataframe(
     profile.assign(share_of_leases=profile["share_of_leases"] * 100,
@@ -83,6 +85,7 @@ st.dataframe(
         "severity": "Market vs. contract",
         "share_of_leases": st.column_config.NumberColumn("Share of leases", format="%.1f%%"),
         "return_rate": st.column_config.NumberColumn("Return rate", format="%.1f%%"),
-        "loss_per_returned_car": st.column_config.NumberColumn("Loss per returned car", format="$%.0f"),
-        "loss_per_lease": st.column_config.NumberColumn("Loss per lease", format="$%.0f"),
+        "result_per_returned_car": st.column_config.NumberColumn(
+            "Gain or loss per returned car ($)", format="%,.0f"),
+        "result_per_lease": st.column_config.NumberColumn("Gain or loss per lease ($)", format="%,.0f"),
     })

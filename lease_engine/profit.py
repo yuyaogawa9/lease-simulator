@@ -10,13 +10,14 @@ import pandas as pd
 from scipy.special import ndtr, ndtri
 
 from lease_engine.deal import UPFRONT, LeaseInputs, monthly_payment
-from lease_engine.forecast import simulated_changes
+from lease_engine.forecast import seasonal_factor, simulated_changes
 from lease_engine.scenarios import (
     USED_VALUE_CHANGES, Scenarios, at_used_value_change, return_rate,
 )
 from lease_engine.schedule import Schedule, build_schedule, remaining_value
 
 VEHICLE_POINTS = 101  # evenly weighted points for car-to-car variation
+MAX_RETURN_GAIN = 0.30  # most a returned car can earn, as a share of contract residual
 SEVERITY_BUCKETS = np.array([-np.inf, -0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3, np.inf])
 SEVERITY_LABELS = [
     "Below -30%", "-30 to -20%", "-20 to -10%", "-10 to 0%",
@@ -55,7 +56,7 @@ class _TermOutcome:
 class _MaturityOutcome:
     """Averages per lease reaching maturity."""
     return_rate: np.ndarray
-    residual_result: np.ndarray  # market value minus contract residual on returned cars
+    residual_result: np.ndarray  # gain or loss against contract residual on returned cars
     disposal_result: np.ndarray  # disposition fee less auction cost on returned cars
     oem_support: np.ndarray
 
@@ -160,6 +161,11 @@ def _maturity_market_values(inputs: LeaseInputs, scenarios: Scenarios) -> np.nda
     return lease_end_market_value(inputs, scenarios)[:, None] * vehicle_spread
 
 
+def _returned_car_result(market_value: np.ndarray, contract_residual: float) -> np.ndarray:
+    """Sale value less contract residual on a returned car; losses are full, gains are capped."""
+    return np.minimum(market_value - contract_residual, MAX_RETURN_GAIN * contract_residual)
+
+
 def _maturity_outcome(inputs: LeaseInputs, scenarios: Scenarios) -> _MaturityOutcome:
     market_value = _maturity_market_values(inputs, scenarios)
     contract_residual = inputs.contract_residual
@@ -173,7 +179,7 @@ def _maturity_outcome(inputs: LeaseInputs, scenarios: Scenarios) -> _MaturityOut
     average_return_rate = returned.mean(axis=1)
     return _MaturityOutcome(
         return_rate=average_return_rate,
-        residual_result=(returned * (market_value - contract_residual)).mean(axis=1),
+        residual_result=(returned * _returned_car_result(market_value, contract_residual)).mean(axis=1),
         disposal_result=average_return_rate * (inputs.disposition_fee - inputs.auction_cost),
         oem_support=(returned * support).mean(axis=1),
     )
@@ -255,30 +261,31 @@ def abs_coverage(inputs: LeaseInputs) -> pd.DataFrame:
 
 
 def severity_profile(inputs: LeaseInputs, scenarios: Scenarios) -> pd.DataFrame:
-    """Lease share, return rate and loss per returned car, by market vs. contract value."""
+    """Lease share, return rate and gain or loss per returned car, by market vs. contract value."""
     market_value = _maturity_market_values(inputs, scenarios).ravel()
     returned = return_rate(market_value, inputs.contract_residual, inputs.return_curve)
     severity = market_value / inputs.contract_residual - 1
     leases = pd.DataFrame({
         "bucket": pd.cut(severity, SEVERITY_BUCKETS, labels=SEVERITY_LABELS),
         "returned": returned,
-        "returned_loss": returned * np.maximum(inputs.contract_residual - market_value, 0),
+        "result": returned * _returned_car_result(market_value, inputs.contract_residual),
     })
     grouped = leases.groupby("bucket", observed=True)
-    totals = grouped[["returned", "returned_loss"]].sum()
+    totals = grouped[["returned", "result"]].sum()
     counts = grouped.size()
     return pd.DataFrame({
         "severity": totals.index.astype(str),
         "share_of_leases": counts.to_numpy() / len(leases),
         "return_rate": (totals["returned"] / counts).to_numpy(),
-        "loss_per_returned_car": (totals["returned_loss"] / totals["returned"]).to_numpy(),
-        "loss_per_lease": totals["returned_loss"].to_numpy() / len(leases),
+        "result_per_returned_car": (totals["result"] / totals["returned"]).to_numpy(),
+        "result_per_lease": totals["result"].to_numpy() / len(leases),
     })
 
 
 def abs_balloon_cushion(inputs: LeaseInputs) -> float:
     """Fall in used values, from the trend, at which an average car just repays the ABS balloon."""
-    return 1 - build_schedule(inputs).abs_debt[-1] / inputs.trend_market_value
+    lease_end_value = inputs.trend_market_value * seasonal_factor(np.array([inputs.term_months]))[0]
+    return 1 - build_schedule(inputs).abs_debt[-1] / lease_end_value
 
 
 def used_value_curve(inputs: LeaseInputs) -> pd.DataFrame:
