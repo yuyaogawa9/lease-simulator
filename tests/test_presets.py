@@ -6,8 +6,8 @@ from lease_engine.deal import LeaseInputs
 from lease_engine.presets import CONTRACT_RESIDUAL_PCT, SOURCES, preset_inputs
 
 
-@pytest.mark.parametrize("term, contract_pct", [(24, 0.65), (36, 0.57), (39, 0.54), (48, 0.49), (60, 0.41)])
-def test_preset_contract_residual_matches_the_findings_file(term, contract_pct):
+@pytest.mark.parametrize("term, contract_pct", [(24, 0.700), (36, 0.616), (39, 0.610), (48, 0.520), (60, 0.374)])
+def test_preset_contract_residual_matches_recent_leases(term, contract_pct):
     inputs = preset_inputs(term)
     assert inputs.term_months == term
     assert inputs.contract_residual / inputs.msrp == pytest.approx(contract_pct)

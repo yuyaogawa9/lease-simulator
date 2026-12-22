@@ -3,10 +3,11 @@ from dataclasses import dataclass
 
 from lease_engine.deal import LEASE_END, LeaseInputs
 
-# Median contract residual as a share of MSRP, from auto_abs_lease/finding.md section 4.
-CONTRACT_RESIDUAL_PCT = {24: 0.65, 36: 0.57, 39: 0.54, 48: 0.49, 60: 0.41}
-# Median contract minus base residual across all terms, finding.md section 5.
-RESIDUAL_ENHANCEMENT_PCT = 0.082
+# From scripts/build_residuals.py, using the master dataset of 2026-10-11.
+CONTRACT_RESIDUAL_PCT = {24: 0.700, 36: 0.616, 39: 0.610, 48: 0.520, 60: 0.374}
+BASE_RESIDUAL_PCT = {24: 0.595, 36: 0.537, 39: 0.517, 48: 0.440, 60: 0.374}
+# From scripts/build_market_value.py, using the master dataset of 2026-10-11.
+EXPECTED_MARKET_VALUE_PCT = {24: 0.643, 36: 0.595, 39: 0.582, 48: 0.530, 60: 0.449}
 MSRP = 40_150.0
 
 # From scripts/build_return_curve.py, using the master dataset of 2026-10-11.
@@ -38,14 +39,16 @@ SOURCES = {
     "term_months": _data("One of the common terms in the dataset."),
     "apr": _placeholder("Money factor = APR / 2400, with APR in percent."),
     "base_residual_pct": _data(
-        "Median contract residual for this term, less the 8.2-point enhancement seen across "
-        "all terms. ABS debt is sized on this value."),
-    "expected_market_value_pct": _placeholder(
-        "Average used value at lease end. Starts equal to the base residual."),
+        "Median for Nissan, GM, Ford and Toyota leases of this term written in 2025-26. ABS debt "
+        "is sized on this value. The 60-month value rests on only 30 leases."),
+    "expected_market_value_pct": _data(
+        "Average auction value of Nissan, GM, Ford and Toyota leases that ended in the year to "
+        "August 2026. It assumes used values stay at that level. The 60-month value rests on "
+        "only 360 sales."),
     "cash_rebate": _placeholder("Paid by the OEM at signing; reduces the cap cost."),
     "residual_subvention": _data(
-        "Contract residual above base residual. The starting value is the dataset median "
-        "across all terms, 8.2 points of MSRP."),
+        "Contract residual above base residual. The starting value is the gap between the two "
+        "medians for leases of this term written in 2025-26."),
     "support_settlement": _placeholder(
         "Lease end: the OEM covers actual shortfalls on returned cars, up to the subvention. "
         "Upfront: the OEM pays its present value at signing and the lender keeps the risk."),
@@ -84,12 +87,14 @@ SOURCES = {
 def preset_inputs(term_months: int) -> LeaseInputs:
     if term_months not in CONTRACT_RESIDUAL_PCT:
         raise ValueError(f"No preset for {term_months} months; use {list(CONTRACT_RESIDUAL_PCT)}")
-    base_residual_pct = CONTRACT_RESIDUAL_PCT[term_months] - RESIDUAL_ENHANCEMENT_PCT
+    base_residual_pct = BASE_RESIDUAL_PCT[term_months]
+    subvention_pct = CONTRACT_RESIDUAL_PCT[term_months] - base_residual_pct
     return LeaseInputs(
         msrp=MSRP, selling_price=38_000.0, acquisition_fee=695.0, down_payment=2_000.0,
         term_months=term_months, apr=0.06,
-        base_residual_pct=base_residual_pct, expected_market_value_pct=base_residual_pct,
-        cash_rebate=0.0, residual_subvention=RESIDUAL_ENHANCEMENT_PCT * MSRP,
+        base_residual_pct=base_residual_pct,
+        expected_market_value_pct=EXPECTED_MARKET_VALUE_PCT[term_months],
+        cash_rebate=0.0, residual_subvention=subvention_pct * MSRP,
         support_settlement=LEASE_END, oem_share_below_base=0.0,
         abs_rate=0.048, advance_rate=0.85, required_return=0.12,
         return_curve=RETURN_CURVE,

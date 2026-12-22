@@ -28,26 +28,75 @@ Why the simulator works the way it does, and where its results should not be tru
 - **Offers are compared at the same monthly payment.** Residual support is sized as `cash x (1/term + MF) / (1/term - MF)`, where MF is the money factor.
 - **Both offers use the same random scenarios** (10,000 draws, fixed seed), so the gap between them is not sampling noise.
 - **Equal payment does not mean equal offers.** Residual support raises the customer's buyout price. The model does not include any effect of this on sales.
-- **The crossover and used-value break-even test one market level at a time.** They switch off market-wide and default uncertainty. They can therefore disagree with the averages over all scenarios. At the 48-month starting values, cash is cheaper if used values land as expected, but residual support is slightly better on average.
+- **The crossover and used-value break-even test one market level at a time.** They switch off market-wide and default uncertainty. They can therefore disagree with the averages over all scenarios.
 
 ## Results that may look wrong but are not
 
 - **A higher total-loss rate can raise lender profit.** Insurance and gap recovery repay most of the balance early, so those cars never reach a residual loss at lease end.
 - **Worst-5% figures for lender and OEM do not add up to the combined figure.** Each has its own worst scenarios.
-- **Break-evens can show "None in range".** At the 60-month starting values, for example, no base residual or used-value change within the search range brings profit to zero.
+- **Break-evens can show "None in range".** No value of that input within the search range brings profit to zero.
 
 ## Starting values
 
-Values marked with `*` in the app are placeholders, not estimates. The return table is described below. The rest come from `auto_abs_lease/finding.md`, with these limits:
+Values marked with `*` in the app are placeholders, not estimates. The residuals, expected market value and return table are described below. MSRP, default rate and total-loss rate come from `auto_abs_lease/finding.md`, with these limits:
 
 | Value | Limit |
 |---|---|
-| Contract residual by term | Median for each term |
-| Residual enhancement, 8.2 points of MSRP | Measured across all terms, but applied to each one |
+| MSRP, $40,150 | Median across all years and makers. New leases are higher: about $45,000 at 36 months |
 | Default rate, 1.4% | Probably low: some repossessions are not coded as such |
 | Total-loss rate, 3.4% | Probably high: it covers all "other" terminations |
 
-**Replace the ABS rate, volatilities and expected market value before relying on any result.** These are placeholders. Expected market value starts equal to the base residual, about 14% below the contract residual at 36 months. In the lease data, the typical gap ranged from 16% below (2017) to 24% above (2021), and was 6% below in 2026.
+**Replace the ABS rate and volatilities before relying on any result.** These are placeholders.
+
+## Residuals
+
+Built by `scripts/build_residuals.py` from the lease ABS master dataset of 2026-10-11. Each value is the median for Nissan, GM, Ford and Toyota leases written since January 2025, including leases that are still active.
+
+| Term | Contract residual, % of MSRP | Base residual, % of MSRP | Leases |
+|---|---|---|---|
+| 24 months | 70.0% | 59.5% | 58,243 |
+| 36 months | 61.6% | 53.7% | 494,005 |
+| 39 months | 61.0% | 51.7% | 207,048 |
+| 48 months | 52.0% | 44.0% | 49,310 |
+| 60 months | 37.4% | 37.4% | 30 |
+
+- **Recent leases, because residuals have risen.** The earlier starting value, 57% at 36 months, was a median across all years and makers. Combined with current market values, it made the starting deal look better than it should.
+- **The subvention is the gap between the two medians.** It is not the median of each lease's own gap.
+- **The 60-month values are weak.** They rest on 30 leases, almost all Toyota and none with residual support.
+- **Makers differ.** The 36-month contract residual was 58% for Ford, 62% for GM and Nissan, and 67% for Toyota.
+
+## Expected market value
+
+Built by `scripts/build_market_value.py` from the lease ABS master dataset of 2026-10-11, for the same makers as the return table.
+
+| Term | Expected market value, % of MSRP |
+|---|---|
+| 24 months | 64.3% |
+| 36 months | 59.5% |
+| 39 months | 58.2% |
+| 48 months | 53.0% |
+| 60 months | 44.9% |
+
+**Method**
+
+1. The level is the average estimated auction value of the 157,000 36-month leases that ended in the 12 months to August 2026. The return table section explains how each car's value is estimated.
+2. Other terms are scaled from 36 months, using how sale prices differ by term for the same model and market. Raw averages would mislead: 48-month cars look more valuable than 39-month cars, but only because about half of recent ones are Toyotas.
+
+**Limits**
+
+- **It assumes used values stay at the current level.** On 36-month leases they fell from 64% of MSRP in 2023 to 60% in 2026. A new lease ends years from now.
+- **Makers differ.** The 36-month average was 56% for Ford, 60% for GM and Nissan, and 64% for Toyota.
+- **The 60-month value is weak.** It rests on 360 sales, nearly all of them Nissans sold in 2018-20. The 60-month deal starts out profitable, but both its market value and its residuals are weak, so do not rely on it.
+
+**Effect on the 36-month starting deal, $2,000 incentive**
+
+| Assumption | Expected lender profit | Residual support vs. cash, combined |
+|---|---|---|
+| **59.5% market value, 2025-26 residuals (used)** | **-$524** | **$800 better** |
+| Market value 5 points lower, 54.5% | -$1,163 | $371 better |
+| Market value 5 points higher, 64.5% | -$136 | $1,134 better |
+| Earlier residuals (contract 57%, base 48.8%) | -$143 | $1,161 better |
+| Earlier residuals and market value placeholder (48.8%) | -$1,258 | $270 better |
 
 ## Return table
 
@@ -74,7 +123,7 @@ On returned cars held out of the fit, the average error was about $1,660, or 8%,
 **Limits**
 
 - **Behavior may keep changing.** With market value equal to the contract residual, 70% of customers returned the car in 2017-20, 44% in 2021-22 and 37% in 2023-26. Within 2023-26 it ranged from 21% (2023) to 45% (2025).
-- **Makers differ.** With market value equal to the contract residual, 2023-26 return rates were 55% for Ford, 35% for GM, 27% for Nissan and 8% for Toyota. Toyota was 50% across all years, and the reason for its drop has not been checked; it could be a change in reporting.
+- **Makers differ.** With market value equal to the contract residual, 2023-26 return rates were 55% for Ford, 35% for GM, 27% for Nissan and 8% for Toyota. Toyota was 50% across all years. Its drop is real customer behavior, not a reporting change: the project owner confirmed it against the Toyota Financial Services investor presentation.
 - **Bought cars are probably undervalued,** because sale prices exist only for returned cars. If bought cars were really worth 5% more, the return rate at equal value would be 51% instead of 37%.
 - **Uncoded terminations are ignored.** Accounts without a termination code may behave differently.
 
@@ -82,17 +131,16 @@ On returned cars held out of the fit, the average error was about $1,660, or 8%,
 
 | Return table | Expected lender profit | Residual support vs. cash, combined |
 |---|---|---|
-| Old placeholder | -$1,124 | $408 better |
-| **2023-26 (used)** | **-$1,258** | **$270 better** |
-| All years | -$1,250 | $234 better |
-| 2017-20 | -$1,188 | $2 worse |
-| 2023-26, Ford only | -$1,250 | $155 better |
-| 2023-26, GM only | -$1,235 | $335 better |
-| 2023-26, Nissan only | -$1,269 | $278 better |
-| 2023-26, Toyota only | -$815 | $794 better |
-| 2023-26, bought cars worth 5% more | -$1,318 | $205 better |
+| **2023-26 (used)** | **-$524** | **$800 better** |
+| All years | -$499 | $724 better |
+| 2017-20 | -$196 | $233 better |
+| 2023-26, Ford only | -$415 | $624 better |
+| 2023-26, GM only | -$531 | $879 better |
+| 2023-26, Nissan only | -$561 | $825 better |
+| 2023-26, Toyota only | -$370 | $1,164 better |
+| 2023-26, bought cars worth 5% more | -$582 | $750 better |
 
-Apart from Toyota, lender profit barely depends on the choice of table. The cash vs. residual answer does.
+A table with more returns can show a smaller loss. When a car is worth more than its contract residual, the lender keeps the gain if it is returned, but not if it is bought.
 
 ## App structure
 

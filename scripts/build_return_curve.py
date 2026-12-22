@@ -33,6 +33,7 @@ PERIODS = {"2017-20": (2017, 2020), "2021-22": (2021, 2022), "2023-26": (2023, 2
 COLUMNS = {
     "vehicleManufacturerName": "make", "vehicleModelName": "model",
     "vehicleValueAmount": "msrp", "contractResidualAmount": "contract_residual",
+    "originalLoanTerm": "term",
     "originationDate": "start", "terminationDate": "end", "loanMaturityDate": "maturity",
     "terminationIndicator": "code", "totalLiquidationProceeds": "sale_price",
 }
@@ -58,16 +59,20 @@ def _months_between(start: pd.Series, end: pd.Series) -> pd.Series:
     return (end.dt.year - start.dt.year) * 12 + end.dt.month - start.dt.month
 
 
+def sold_cars(leases: pd.DataFrame) -> pd.DataFrame:
+    """Returned cars with a plausible sale price."""
+    price_to_msrp = leases["sale_price"] / leases["msrp"]
+    return leases[leases["is_returned"] & price_to_msrp.between(*SALE_PRICE_TO_MSRP)]
+
+
 def add_market_value(leases: pd.DataFrame) -> pd.DataFrame:
     """Estimate every car's auction value the same way, whether it was returned or bought.
 
     log(sale price / MSRP) = vehicle effect (make, model, age) + market effect (make, quarter),
     fitted on returned cars. Cars whose model or quarter never sold are dropped.
     """
-    price_to_msrp = leases["sale_price"] / leases["msrp"]
-    is_sold = leases["is_returned"] & price_to_msrp.between(*SALE_PRICE_TO_MSRP)
-    sold = leases[is_sold]
-    log_price = np.log(price_to_msrp[is_sold])
+    sold = sold_cars(leases)
+    log_price = np.log(sold["sale_price"] / sold["msrp"])
     vehicle_groups = sold.groupby(VEHICLE_KEYS).ngroup()
     market_groups = sold.groupby(MARKET_KEYS).ngroup()
     market = pd.Series(0.0, index=sold.index)

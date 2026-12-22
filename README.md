@@ -47,15 +47,17 @@ All amounts are dollars per lease, as present values at signing.
 .venv/bin/pytest
 ```
 
-## Updating the return table
+## Updating the lease data
 
-The return table comes from the lease ABS master dataset, which is not in this repo. To rebuild it, save the dataset as `~/lease-abs-data/processed/master_dataset.parquet`, then run:
+The residuals, expected market values and return table come from the lease ABS master dataset, which is not in this repo. To rebuild them, save the dataset as `~/lease-abs-data/processed/master_dataset.parquet`, then run:
 
 ```bash
 .venv/bin/python -m scripts.build_return_curve
+.venv/bin/python -m scripts.build_market_value
+.venv/bin/python -m scripts.build_residuals
 ```
 
-Copy the printed rates into `RETURN_CURVE` in `lease_engine/presets.py`.
+Copy the printed values into `RETURN_CURVE`, `EXPECTED_MARKET_VALUE_PCT`, `CONTRACT_RESIDUAL_PCT` and `BASE_RESIDUAL_PCT` in `lease_engine/presets.py`.
 
 ## Code
 
@@ -70,6 +72,8 @@ Copy the printed rates into `RETURN_CURVE` in `lease_engine/presets.py`.
 | `ui/` | Sidebar, charts, formatting, cached engine calls |
 | `screens/` | The three screens |
 | `scripts/build_return_curve.py` | Builds the return table from the lease ABS data |
+| `scripts/build_market_value.py` | Builds the expected market values from the same data |
+| `scripts/build_residuals.py` | Builds the starting residuals from the same data |
 | `tests/` | Engine tests and headless app tests |
 
 Model choices and limitations are in [DECISIONS.md](DECISIONS.md).
