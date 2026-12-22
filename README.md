@@ -1,0 +1,64 @@
+# Lease profitability and risk simulator
+
+A Streamlit app for auto lease pricing and residual value risk teams. Enter a lease deal funded by ABS and it shows:
+
+- **Profitability:** expected lender profit, what drives it, and the break-even points
+- **Risk:** the range of outcomes, the average of the worst 5%, and losses by severity
+- **Cash vs. residual:** which incentive costs the lender and OEM less at the same monthly payment, and when that flips
+
+> **Many starting values are placeholders,** marked with `*` in the app. Replace them with your own assumptions before using any result. See [DECISIONS.md](DECISIONS.md).
+
+## Setup
+
+Requires Python 3.11 or later. Run from this folder:
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/streamlit run app.py
+```
+
+The app opens at http://localhost:8501.
+
+## Using it
+
+1. Choose a lease term. This loads starting values for that term and **resets anything you have entered**.
+2. Edit the sidebar. All three screens use the same entries.
+3. On **Cash vs. residual**, enter the incentive as a cash amount. It replaces the sidebar's rebate and subvention on that screen only, and the matching residual support is calculated for you.
+
+## Reading the results
+
+All amounts are dollars per lease, as present values at signing.
+
+| Term | Meaning |
+|---|---|
+| Net profit | Lender profit after ABS funding cost |
+| Lender profit | Net profit less the required return on the part ABS does not fund |
+| OEM incentive cost | Cash rebate plus residual support paid by the manufacturer |
+| Combined | Lender profit less OEM incentive cost; excludes the OEM's vehicle margin |
+| Severity | Market value compared with contract residual at lease end |
+| Worst 5% average | Average result across the worst 5% of scenarios |
+| Base residual | Residual before any OEM support; ABS debt is sized on this |
+| Contract residual | Base residual plus subvention; also the customer's buyout price |
+
+## Tests
+
+```bash
+.venv/bin/pytest
+```
+
+## Code
+
+| Path | Purpose |
+|---|---|
+| `lease_engine/deal.py` | Inputs, validation, payment |
+| `lease_engine/schedule.py` | Lease balance and ABS debt by month |
+| `lease_engine/scenarios.py` | Random scenarios and return rates |
+| `lease_engine/profit.py` | Cash flows, profit views, risk measures |
+| `lease_engine/compare.py` | Cash vs. residual, crossover, break-evens |
+| `lease_engine/presets.py` | Starting values and the source of each one |
+| `ui/` | Sidebar, charts, formatting, cached engine calls |
+| `screens/` | The three screens |
+| `tests/` | Engine tests and headless app tests |
+
+Model choices and limitations are in [DECISIONS.md](DECISIONS.md).

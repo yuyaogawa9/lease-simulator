@@ -1,0 +1,107 @@
+"""Plotly charts. Color marks the offer (cash or residual) or gain vs. loss, nothing else."""
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+BLUE, ORANGE, RED, GRAY = "#257de0", "#f47230", "#ec4647", "#666666"
+INK, GRID, AXIS = "#191919", "#e7e7e7", "#c2c2c2"
+OFFER_COLORS = {"Cash": BLUE, "Residual support": ORANGE}
+MONEY_FORMAT = "$,.0f"
+HISTOGRAM_BINS = 60
+
+
+def _style(figure: go.Figure, title: str, x_title: str = "", y_title: str = "") -> go.Figure:
+    figure.update_layout(
+        title={"text": title, "font": {"size": 16, "color": INK}},
+        height=380, margin={"l": 10, "r": 20, "t": 60, "b": 10},
+        plot_bgcolor="white", paper_bgcolor="white", font={"color": GRAY}, bargap=0.25,
+        legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 1, "xanchor": "right"},
+    )
+    figure.update_xaxes(title=x_title, showgrid=False, linecolor=AXIS, zeroline=False, automargin=True)
+    figure.update_yaxes(title=y_title, gridcolor=GRID, zerolinecolor=AXIS, automargin=True)
+    return figure
+
+
+def profit_waterfall(drivers: dict[str, float], capital_charge: float) -> go.Figure:
+    names = [*drivers, "Net profit", "Capital charge", "Lender profit"]
+    values = [*drivers.values(), 0.0, -capital_charge, 0.0]
+    measures = ["relative"] * len(drivers) + ["total", "relative", "total"]
+    net_profit = sum(drivers.values())
+    shown = [*drivers.values(), net_profit, -capital_charge, net_profit - capital_charge]
+    figure = go.Figure(go.Waterfall(
+        x=names, y=values, measure=measures, customdata=shown,
+        text=[f"{value:,.0f}" for value in shown], textposition="outside", cliponaxis=False,
+        increasing={"marker": {"color": BLUE}}, decreasing={"marker": {"color": RED}},
+        totals={"marker": {"color": GRAY}}, connector={"line": {"color": AXIS, "width": 1}},
+        hovertemplate="%{x}: %{customdata:$,.0f}<extra></extra>",
+    ))
+    figure = _style(figure, "What drives expected lender profit ($ per lease)")
+    return figure.update_yaxes(tickformat=MONEY_FORMAT)
+
+
+def profit_histogram(lender_profit: np.ndarray, expected: float, worst: float) -> go.Figure:
+    counts, edges = np.histogram(lender_profit, bins=HISTOGRAM_BINS)
+    centers = (edges[:-1] + edges[1:]) / 2
+    figure = go.Figure(go.Bar(
+        x=centers, y=counts / counts.sum(), marker_color=np.where(centers < 0, RED, BLUE),
+        hovertemplate="About %{x:$,.0f}: %{y:.1%} of scenarios<extra></extra>",
+    ))
+    figure = _style(figure, "Lender profit per lease across scenarios (red = loss)",
+                    "Lender profit per lease", "Share of scenarios")
+    figure.update_layout(bargap=0.08)
+    figure.add_vline(x=expected, line_color=INK, line_width=1.5,
+                     annotation_text="Expected", annotation_position="top left")
+    figure.add_vline(x=worst, line_color=INK, line_width=1.5,
+                     annotation_text="Worst 5% average", annotation_position="top left")
+    figure.update_xaxes(tickformat=MONEY_FORMAT)
+    return figure.update_yaxes(tickformat=".0%")
+
+
+def used_value_line(curve: pd.DataFrame, column: str, title: str, y_title: str) -> go.Figure:
+    figure = go.Figure(go.Scatter(
+        x=curve["change"], y=curve[column], mode="lines", line={"color": BLUE, "width": 2},
+        hovertemplate="Used values %{x:+.1%}: %{y:$,.0f}<extra></extra>",
+    ))
+    figure = _style(figure, title, "Used values vs. expectation", y_title)
+    figure.update_layout(hovermode="x")
+    figure.update_xaxes(tickformat="+.0%")
+    return figure.update_yaxes(tickformat=MONEY_FORMAT)
+
+
+def severity_bars(profile: pd.DataFrame, column: str, title: str, value_format: str) -> go.Figure:
+    figure = go.Figure(go.Bar(
+        x=profile["severity"], y=profile[column], marker_color=BLUE,
+        hovertemplate="%{x}: %{y:" + value_format + "}<extra></extra>",
+    ))
+    figure = _style(figure, title, "Market value vs. contract residual")
+    return figure.update_yaxes(tickformat=value_format)
+
+
+def offer_bars(table: pd.DataFrame, title: str) -> go.Figure:
+    """Grouped bars: one group per party, one color per offer."""
+    figure = go.Figure()
+    for offer, color in OFFER_COLORS.items():
+        figure.add_bar(
+            name=offer, x=table.index, y=table[offer], marker_color=color,
+            text=[f"{value:,.0f}" for value in table[offer]], textposition="outside",
+            cliponaxis=False,
+            hovertemplate=offer + ", %{x}: %{y:$,.0f}<extra></extra>")
+    figure = _style(figure, title)
+    figure.update_layout(barmode="group")
+    return figure.update_yaxes(tickformat=MONEY_FORMAT)
+
+
+def mix_line(curve: pd.DataFrame) -> go.Figure:
+    labels = [""] * len(curve)
+    labels[0], labels[-1] = "All residual", "All cash"
+    figure = go.Figure(go.Scatter(
+        x=curve["expected_combined"], y=curve["worst_5pct_combined"], text=labels,
+        customdata=curve[["cash_rebate", "residual_subvention"]],
+        mode="lines+markers+text", textposition="top center", cliponaxis=False,
+        line={"color": BLUE, "width": 2}, marker={"size": 9},
+        hovertemplate="Cash %{customdata[0]:$,.0f} + residual %{customdata[1]:$,.0f}<br>"
+                      "Expected %{x:$,.0f}<br>Worst 5%% average %{y:$,.0f}<extra></extra>",
+    ))
+    figure = _style(figure, "Expected vs. bad-case result for each mix (up and right is better)",
+                    "Expected combined profit", "Worst 5% average")
+    return figure.update_xaxes(tickformat=MONEY_FORMAT).update_yaxes(tickformat=MONEY_FORMAT)

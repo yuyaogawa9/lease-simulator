@@ -1,0 +1,101 @@
+"""Starting assumptions by lease term, and where each one comes from."""
+from dataclasses import dataclass
+
+from lease_engine.deal import LEASE_END, LeaseInputs
+
+# Median contract residual as a share of MSRP, from auto_abs_lease/finding.md section 4.
+CONTRACT_RESIDUAL_PCT = {24: 0.65, 36: 0.57, 39: 0.54, 48: 0.49, 60: 0.41}
+# Median contract minus base residual across all terms, finding.md section 5.
+RESIDUAL_ENHANCEMENT_PCT = 0.082
+MSRP = 40_150.0
+
+RETURN_CURVE = (
+    (-0.30, 0.90), (-0.20, 0.75), (-0.10, 0.55), (0.0, 0.35),
+    (0.10, 0.20), (0.20, 0.12), (0.30, 0.08),
+)
+
+
+@dataclass(frozen=True)
+class Source:
+    is_placeholder: bool
+    note: str
+
+
+def _data(note: str) -> Source:
+    return Source(False, note)
+
+
+def _placeholder(note: str) -> Source:
+    return Source(True, f"Placeholder, not from your data. {note}")
+
+
+SOURCES = {
+    "msrp": _data("Median MSRP in the lease ABS dataset."),
+    "selling_price": _placeholder("Negotiated price before fees and incentives."),
+    "acquisition_fee": _placeholder("Financed in the lease and kept by the lender."),
+    "down_payment": _placeholder("Customer cash that reduces the cap cost."),
+    "term_months": _data("One of the common terms in the dataset."),
+    "apr": _placeholder("Money factor = APR / 2400, with APR in percent."),
+    "base_residual_pct": _data(
+        "Median contract residual for this term, less the 8.2-point enhancement seen across "
+        "all terms. ABS debt is sized on this value."),
+    "expected_market_value_pct": _placeholder(
+        "Average used value at lease end. Starts equal to the base residual."),
+    "cash_rebate": _placeholder("Paid by the OEM at signing; reduces the cap cost."),
+    "residual_subvention": _data(
+        "Contract residual above base residual. The starting value is the dataset median "
+        "across all terms, 8.2 points of MSRP."),
+    "support_settlement": _placeholder(
+        "Lease end: the OEM covers actual shortfalls on returned cars, up to the subvention. "
+        "Upfront: the OEM pays its present value at signing and the lender keeps the risk."),
+    "oem_share_below_base": _placeholder(
+        "Share of losses below the base residual that the OEM reimburses on returned cars."),
+    "abs_rate": _placeholder("All-in cost of ABS debt, including issuance costs."),
+    "advance_rate": _placeholder("ABS debt as a share of securitized value."),
+    "required_return": _placeholder("Annual return required on the part ABS does not fund."),
+    "return_curve": _placeholder(
+        "Gives about 40% returns when market value is close to the contract residual, near the "
+        "38% seen for Nissan/Infiniti. Returns are higher when market value starts lower."),
+    "default_rate": _data(
+        "Lifetime rate: repossessions among leases with a known outcome. Probably low, "
+        "because some repossessions are uncoded."),
+    "repo_haircut": _placeholder("Discount to market value on a repossessed car."),
+    "repo_cost": _placeholder("Repossession and transport cost per car."),
+    "deficiency_recovery": _placeholder("Share of the unpaid balance collected after sale."),
+    "total_loss_rate": _data(
+        "Lifetime rate: 'other terminations' in the dataset. Probably high, because that "
+        "group is not only insurance losses."),
+    "insurance_deductible": _placeholder("Deducted from the insurance payout."),
+    "gap_recovery": _placeholder("Share of balance above the payout that is recovered."),
+    "first_day_depreciation": _placeholder("Drop from selling price once the car is used."),
+    "market_volatility": _placeholder(
+        "Uncertainty in used values that hits every car at once, over the full term."),
+    "vehicle_volatility": _placeholder("Car-to-car variation around the market."),
+    "default_volatility": _placeholder("Uncertainty in the program's default rate."),
+    "used_value_default_correlation": _placeholder(
+        "Negative means defaults tend to rise when used values fall."),
+    "monthly_servicing_cost": _placeholder("Per active lease."),
+    "auction_cost": _placeholder("Per returned car."),
+    "disposition_fee": _placeholder("Collected from the lessee on each returned car."),
+}
+
+
+def preset_inputs(term_months: int) -> LeaseInputs:
+    if term_months not in CONTRACT_RESIDUAL_PCT:
+        raise ValueError(f"No preset for {term_months} months; use {list(CONTRACT_RESIDUAL_PCT)}")
+    base_residual_pct = CONTRACT_RESIDUAL_PCT[term_months] - RESIDUAL_ENHANCEMENT_PCT
+    return LeaseInputs(
+        msrp=MSRP, selling_price=38_000.0, acquisition_fee=695.0, down_payment=2_000.0,
+        term_months=term_months, apr=0.06,
+        base_residual_pct=base_residual_pct, expected_market_value_pct=base_residual_pct,
+        cash_rebate=0.0, residual_subvention=RESIDUAL_ENHANCEMENT_PCT * MSRP,
+        support_settlement=LEASE_END, oem_share_below_base=0.0,
+        abs_rate=0.048, advance_rate=0.85, required_return=0.12,
+        return_curve=RETURN_CURVE,
+        default_rate=0.014, repo_haircut=0.10, repo_cost=500.0, deficiency_recovery=0.10,
+        total_loss_rate=0.034, insurance_deductible=0.0, gap_recovery=0.90,
+        first_day_depreciation=0.10,
+        market_volatility=0.12, vehicle_volatility=0.10,
+        default_volatility=0.35, used_value_default_correlation=-0.30,
+        monthly_servicing_cost=12.0, auction_cost=400.0, disposition_fee=0.0,
+    )

@@ -1,0 +1,54 @@
+"""How bad can it get, and what drives the bad cases?"""
+import streamlit as st
+
+from lease_engine.profit import worst_5pct_average
+from ui import cached, charts
+from ui.formatting import markdown_money, money
+
+inputs = st.session_state["inputs"]
+result = cached.program_result(inputs)
+expected = result.lender_profit.mean()
+worst = worst_5pct_average(result.lender_profit)
+
+st.title("Risk")
+st.markdown(
+    f"In the worst 5% of scenarios the lender averages **{markdown_money(worst)} per lease**, "
+    f"against {markdown_money(expected)} expected. Scenarios vary used values and defaults across "
+    "the whole program, so these losses do not average out with more leases.")
+
+columns = st.columns(4)
+columns[0].metric("Expected lender profit", money(expected))
+columns[1].metric("Worst 5% average", money(worst))
+columns[2].metric("Chance of loss", f"{(result.lender_profit < 0).mean():.0%}")
+columns[3].metric("Average return rate", f"{result.return_rate.mean():.0%}",
+                  help="Among leases that reach maturity.")
+
+left, right = st.columns(2)
+left.plotly_chart(charts.profit_histogram(result.lender_profit, expected, worst), width="stretch")
+curve = cached.used_value_curve(inputs)
+right.plotly_chart(
+    charts.used_value_line(curve, "lender_profit", "Lender profit when used values move",
+                           "Lender profit per lease"),
+    width="stretch")
+
+st.subheader("Returns by severity")
+st.caption("Severity is market value compared with contract residual at lease end. "
+           "Losses are before any OEM support.")
+profile = cached.severity_profile(inputs)
+left, right = st.columns(2)
+left.plotly_chart(
+    charts.severity_bars(profile, "return_rate", "Return rate", ".0%"), width="stretch")
+right.plotly_chart(
+    charts.severity_bars(profile, "loss_per_lease", "Contribution to residual loss ($ per lease)", "$,.0f"),
+    width="stretch")
+st.dataframe(
+    profile.assign(share_of_leases=profile["share_of_leases"] * 100,
+                   return_rate=profile["return_rate"] * 100),
+    hide_index=True, width="stretch",
+    column_config={
+        "severity": "Market vs. contract",
+        "share_of_leases": st.column_config.NumberColumn("Share of leases", format="%.1f%%"),
+        "return_rate": st.column_config.NumberColumn("Return rate", format="%.1f%%"),
+        "loss_per_returned_car": st.column_config.NumberColumn("Loss per returned car", format="$%.0f"),
+        "loss_per_lease": st.column_config.NumberColumn("Loss per lease", format="$%.0f"),
+    })
