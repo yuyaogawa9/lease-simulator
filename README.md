@@ -10,7 +10,7 @@ A Streamlit app for auto lease pricing and residual value risk teams. Enter a le
 
 ## Setup
 
-Requires Python 3.11 or later, and access to the private [rr_model](https://github.com/yuyaogawa9/rr_model) repo on GitHub. Run from this folder:
+Requires Python 3.11 or later. Run from this folder:
 
 ```bash
 python3.11 -m venv .venv
