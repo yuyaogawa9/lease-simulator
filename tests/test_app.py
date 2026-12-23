@@ -135,3 +135,13 @@ def test_own_rates_stay_when_the_deal_changes():
     app.number_input(key="msrp_36").set_value(45_000.0).run()
     assert not app.exception and not app.error
     assert app.session_state["inputs"].default_rate == pytest.approx(0.05)
+
+
+@pytest.mark.parametrize("vehicle, text", [
+    ("TOYOTA CAMRY", "returns to the maker's average"), ("FORD MACH E", "all electric vehicles"),
+])
+def test_risk_explains_the_vehicles_forecast(vehicle, text):
+    app = pick_vehicle(vehicle).switch_page(SCREENS[1]).run()
+    assert not app.exception and not app.error
+    assert any(text in item.value for item in app.caption)
+    assert app.session_state["inputs"].value_path == vehicle_inputs(vehicle, 36).value_path

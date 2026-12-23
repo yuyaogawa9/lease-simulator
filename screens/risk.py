@@ -4,6 +4,7 @@ import streamlit as st
 
 from lease_engine.forecast import load_history
 from lease_engine.profit import MAX_RETURN_GAIN, worst_5pct_average
+from lease_engine.vehicles import load_vehicles, value_by_month
 from ui import cached, charts
 from ui.formatting import markdown_money, money
 
@@ -19,11 +20,26 @@ is_below = market_value < inputs.contract_residual
 shortfall = (inputs.contract_residual - market_value[is_below]).mean() if is_below.any() else 0.0
 low, middle, high = np.quantile(market_value, [0.05, 0.50, 0.95]) / inputs.msrp
 contract_residual_pct = inputs.contract_residual / inputs.msrp
-history = load_history()
+start_month = load_history().index[-1]
+vehicle = st.session_state["vehicle"]
+if vehicle is None:
+    history = load_history()
+    start = f"actual auction prices for the three months to {start_month:%B %Y}"
+    path = "The forecast follows the usual yearly price cycle: high in spring, low in December. "
+else:
+    history = value_by_month(vehicle, inputs.term_months)[:start_month]
+    start = f"this vehicle's estimated value in {start_month:%B %Y}"
+    if load_vehicles().loc[(vehicle, inputs.term_months), "warning"] == "ev":
+        path = ("Past values are the auction price level of all electric vehicles, applied to this "
+                "one. The forecast stays at today's level and follows the yearly price cycle. ")
+    else:
+        path = ("Past values are the maker's auction price level, applied to this vehicle. The "
+                "forecast gradually returns to the maker's average level and follows the yearly "
+                "price cycle. ")
+    path += "The width of the range is the same for every vehicle. "
 st.markdown(
     f"The average car is worth less than its contract residual at lease end in "
-    f"**{is_below.mean():.0%} of simulations**. The forecast starts from actual auction prices "
-    f"for the three months to {history.index[-1]:%B %Y}.")
+    f"**{is_below.mean():.0%} of simulations**. The forecast starts from {start}.")
 columns = st.columns(4)
 columns[0].metric("Chance below contract", f"{is_below.mean():.0%}")
 columns[1].metric("Average shortfall when below", money(shortfall),
@@ -42,8 +58,7 @@ right.plotly_chart(
     charts.market_value_histogram(market_value / inputs.msrp, contract_residual_pct),
     width="stretch")
 st.caption("Both charts show the average car. Individual cars vary around it, and the profit "
-           "figures include that. The forecast follows the usual yearly price cycle: high in "
-           "spring, low in December. The simulation can only repeat kinds of moves seen since 2017.")
+           f"figures include that. {path}The simulation can only repeat kinds of moves seen since 2017.")
 
 st.subheader("Lender profit")
 st.markdown(

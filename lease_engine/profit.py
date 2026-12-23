@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.special import ndtr, ndtri
 
 from lease_engine.deal import UPFRONT, LeaseInputs, monthly_payment
-from lease_engine.forecast import seasonal_factor, simulated_changes
+from lease_engine.forecast import expected_changes, simulated_changes
 from lease_engine.scenarios import (
     USED_VALUE_CHANGES, Scenarios, at_used_value_change, return_rate,
 )
@@ -284,7 +284,7 @@ def severity_profile(inputs: LeaseInputs, scenarios: Scenarios) -> pd.DataFrame:
 
 def abs_balloon_cushion(inputs: LeaseInputs) -> float:
     """Fall in used values, from the trend, at which an average car just repays the ABS balloon."""
-    lease_end_value = inputs.trend_market_value * seasonal_factor(np.array([inputs.term_months]))[0]
+    lease_end_value = inputs.trend_market_value * expected_changes(inputs, np.array([inputs.term_months]))[0]
     return 1 - build_schedule(inputs).abs_debt[-1] / lease_end_value
 
 

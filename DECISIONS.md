@@ -202,15 +202,19 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 
 - **What a vehicle changes:** MSRP, selling price, base residual, subvention, today's market value, and the `rr_model` rates. Everything else stays at the average vehicle's starting value.
 - **Residuals and MSRP** are medians for that model and term, on leases written since January 2025. Models need 100 leases of a term to be listed, so there are none at 60 months.
-- **Market value** is the `uvpm` value of that model at the end of the lease term, sold in August 2026, when the used-value forecast starts. It is not `uvpm`'s forecast for the future lease end: the simulator adds its own trend, season and uncertainty, and using both would count market moves twice.
+- **Market value** is the `uvpm` value of that model at the end of the lease term, sold in August 2026, when the used-value forecast starts. The forecast from there is described below.
+- **The forecast line follows the maker.** It is `uvpm`'s path for that vehicle: the maker's price level closes 5% of the gap to its own average each month, plus the season. Over 36 months from August 2026 this is about +3% for Toyota, +1% for Ford, -2% for GM and -3% for Nissan. Electric vehicles are one group and stay level, because they have no full market cycle yet. The trend in the sidebar is added on top.
+- **This beat a flat line in a backtest.** From 13 to 17 starting months per maker since August 2020, the middle line missed the maker's actual price level by 7% on average after 36 months, against 14% for a flat line. The periods overlap and the index was estimated once on all the data, so treat this as support, not proof.
+- **The history line is the maker's price index,** applied to the vehicle. It starts when the maker has enough sales: 2017 for Ford and GM, 2018 for Toyota and Nissan, 2020 for electric vehicles. Nissan's prices before October 2018 are about a third of normal in the filings and are left out. Months with few sales, mostly Toyota and electric vehicles in 2021-23, are noisy.
+- **The range has the same width for every vehicle,** from the market-wide simulation. Ranges built from each maker's own price moves were tested and were no better overall: over 36 months they held 79% of outcomes in the 90% range, the same as the shared one, and only 17% for electric vehicles, against 67%.
 - **`uvpm`'s own ranges are not used.** They are too narrow beyond a year.
 - **It agrees with the average vehicle.** Weighted by leases, the vehicles average 61.6%, 58.2%, 55.4% and 53.6% of MSRP at 24, 36, 39 and 48 months, against 61.3%, 56.8%, 55.6% and 50.6% for the average vehicle.
 
 **Limits**
 
-- **The forecast width and car-to-car spread are the same for every vehicle.** Electric vehicles are probably riskier than shown.
+- **The car-to-car spread is the same for every vehicle.** Electric vehicles are probably riskier than shown.
 - **Electric vehicles:** past `uvpm` forecasts were 5 to 11 points too high beyond a year. The app shows a warning.
-- **The "Actual" line on the Risk chart is the whole market,** scaled to the vehicle's value today. It is not that model's own price history.
+- **The "Actual" line on the Risk chart is not that model's own price history.** Two vehicles from the same maker have nearly the same shape.
 - **Names come from the filings,** so some are cut short, such as "TOYOTA COROLLA CR" for Corolla Cross.
 
 ## App structure

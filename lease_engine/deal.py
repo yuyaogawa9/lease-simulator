@@ -63,6 +63,9 @@ class LeaseInputs:
     monthly_servicing_cost: float
     auction_cost: float
     disposition_fee: float
+    # Expected used value in months 0..term relative to month 0, before the trend; includes the
+    # season. None means the season alone.
+    value_path: tuple[float, ...] | None = None
 
     def __post_init__(self) -> None:
         _validate_ranges(self)

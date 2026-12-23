@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 
 from lease_engine.deal import LEASE_END, LeaseInputs
 from lease_engine.return_rates import typical_credit_score, with_model_rates
-from lease_engine.vehicles import load_vehicles
+from lease_engine.vehicles import load_vehicles, value_by_month
 
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
 CONTRACT_RESIDUAL_PCT = {24: 0.700, 36: 0.616, 39: 0.610, 48: 0.520, 60: 0.374}
@@ -93,6 +93,9 @@ SOURCES = {
     "monthly_servicing_cost": _placeholder("Per active lease."),
     "auction_cost": _placeholder("Per returned car."),
     "disposition_fee": _placeholder("Collected from the lessee on each returned car."),
+    "value_path": _data(
+        "Not in the sidebar. Average vehicle: the season alone. Other vehicles: uvpm's forecast "
+        "for the maker."),
 }
 
 # Notes that differ once a vehicle is picked
@@ -147,5 +150,6 @@ def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
         base_residual_pct=float(typical["base_residual_pct"]),
         starting_market_value_pct=float(typical["market_value_pct"]),
         residual_subvention=float(subvention_pct * msrp),
+        value_path=tuple(value_by_month(vehicle, term_months).tail(term_months + 1)),
     )
     return with_model_rates(deal, vehicle, typical_credit_score(vehicle, term_months), deal)

@@ -50,13 +50,20 @@ def seasonal_factor(months: np.ndarray) -> np.ndarray:
     return np.exp(pattern.loc[calendar_months].to_numpy() - pattern.loc[start.month])
 
 
+def expected_changes(inputs: LeaseInputs, months: np.ndarray) -> np.ndarray:
+    """Used values relative to the trend line, without uncertainty: the vehicle's path or the season."""
+    if inputs.value_path is None:
+        return seasonal_factor(months)
+    return np.array(inputs.value_path)[months]
+
+
 def simulated_changes(
     inputs: LeaseInputs, months: np.ndarray, percentiles: np.ndarray,
 ) -> np.ndarray:
-    """Used values relative to the trend line, shape (months, percentiles). Includes the season."""
+    """Used values relative to the trend line, shape (months, percentiles)."""
     table_percentiles, log_changes = _load_forecast()
     changes = [np.interp(percentiles, table_percentiles, log_changes[month]) for month in months]
-    return seasonal_factor(months)[:, None] * np.exp(inputs.forecast_width * np.array(changes))
+    return expected_changes(inputs, months)[:, None] * np.exp(inputs.forecast_width * np.array(changes))
 
 
 def market_value_range(inputs: LeaseInputs, percentiles: list[float]) -> pd.DataFrame:
