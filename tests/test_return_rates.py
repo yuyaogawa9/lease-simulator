@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from lease_engine.presets import RETURN_CURVE, preset_inputs, vehicle_inputs
-from lease_engine.return_rates import typical_credit_score, with_model_rates
+from lease_engine.return_rates import MAX_DEFAULT_RATE, typical_credit_score, with_model_rates
 from lease_engine.vehicles import load_vehicles
 
 TRUCK = "FORD F-150"
@@ -19,6 +19,11 @@ def test_return_rate_falls_as_the_car_is_worth_more(vehicle, term):
 
 def test_every_vehicle_has_customers():
     assert all(typical_credit_score(vehicle, term) for vehicle, term in load_vehicles().index)
+
+
+def test_default_rate_is_capped_at_the_historical_high():
+    assert vehicle_inputs("CHEVROLET EQUINOX - EV", 48).default_rate == MAX_DEFAULT_RATE
+    assert vehicle_inputs(TRUCK, 36).default_rate < MAX_DEFAULT_RATE
 
 
 def test_60_months_keeps_the_earlier_rates():

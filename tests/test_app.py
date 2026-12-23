@@ -119,6 +119,15 @@ def test_rates_follow_the_credit_score():
     assert app.session_state["inputs"].default_rate > before
 
 
+def test_capped_default_rate_is_explained():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    assert not any("capped at" in item.value for item in app.caption)
+    app.selectbox(key="term").set_value(48).run()
+    app.selectbox(key="vehicle_48").set_value("CHEVROLET EQUINOX - EV").run()
+    assert not app.exception and not app.error
+    assert any("capped at 13.7%" in item.value for item in app.caption)
+
+
 def test_own_rates_stay_when_the_deal_changes():
     app = AppTest.from_file("../app.py", default_timeout=60).run()
     app.checkbox(key="own_rates_36").check().run()

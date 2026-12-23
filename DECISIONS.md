@@ -128,14 +128,15 @@ Values are % of MSRP for the average car. "Market value today" is what a car com
 - **Customers are a mix, not one average customer.** `data/customers.csv` splits recent leases of each model and term into 10 credit score bands, each with 3 levels of the share of MSRP financed. Defaults come mostly from low scores with a high share financed, so one average customer would understate them. "Average vehicle" uses the customers of every vehicle, weighted by leases.
 - **Average credit score** moves every customer's score by the same amount, within 300 to 900.
 - **Price.** The starting selling price is a placeholder, so customers keep the share of MSRP financed on recent leases. A change to the deal's net cap cost moves them all from there.
-- **Checked against real leases.** Over the 232 vehicle and term combinations, weighted by leases, the starting deals give 2.0% default, 1.0% total loss and 36.5% returned at equal value. Scoring real leases of the same vehicles gives 2.1%, 1.0% and 36.6%.
+- **The default rate is capped at 13.7%.** This is the highest lifetime rate of any model and term with at least 1,000 leases (48-month Chevrolet Cruze), measured before early returns and payoffs. Among the starting deals it affects only the 48-month Equinox EV, where the model gives 29%. Low credit scores can also reach it. Rates entered by hand are not capped.
+- **Checked against real leases.** Before the cap, over the 232 vehicle and term combinations, weighted by leases, the starting deals give 2.0% default, 1.0% total loss and 36.5% returned at equal value. Scoring real leases of the same vehicles gives 2.1%, 1.0% and 36.6%.
 
 **Limits**
 
 - **Behavior is assumed to go back to its 2017-26 average.** This was the most accurate choice in `rr_model`'s backtest, but for 36-month leases at equal value it gives about 23% for Toyota and 25% for Nissan, against 5% and 50% today. To test today's behavior, tick "Enter my own rates".
 - **Credit score effects are associations.** They come from who leased in the past, not from an experiment.
 - **60 months is not covered.** It keeps the earlier table below and the earlier default and total-loss rates.
-- **Long terms are weaker.** Few 48-month leases have finished, above all electric ones, where some default rates are far above any seen so far.
+- **Long terms are weaker.** Few 48-month leases have finished, above all electric ones.
 - **Cash vs. residual uses the sidebar deal's rates for both offers.** Who defaults does not change with the offer; the return rate still does, through severity.
 
 **Effect on the average starting deal, $2,000 incentive**

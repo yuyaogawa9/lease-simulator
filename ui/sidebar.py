@@ -6,7 +6,9 @@ from lease_engine.deal import LEASE_END, UPFRONT, LeaseInputs
 from lease_engine.presets import (
     CONTRACT_RESIDUAL_PCT, SOURCES, VEHICLE_SOURCES, Source, preset_inputs, vehicle_inputs,
 )
-from lease_engine.return_rates import CREDIT_SCORE_RANGE, typical_credit_score, with_model_rates
+from lease_engine.return_rates import (
+    CREDIT_SCORE_RANGE, MAX_DEFAULT_RATE, typical_credit_score, with_model_rates,
+)
 from lease_engine.vehicles import load_vehicles, vehicle_names
 
 AVERAGE_VEHICLE = "Average vehicle"
@@ -144,6 +146,9 @@ def _validated(entries: dict[str, object]) -> LeaseInputs:
 def _show_rates(inputs: LeaseInputs) -> None:
     st.markdown(f"Lifetime default rate: **{inputs.default_rate:.2%}**  \n"
                 f"Lifetime total-loss rate: **{inputs.total_loss_rate:.2%}**")
+    if inputs.default_rate == MAX_DEFAULT_RATE:
+        st.caption(f"The model's default rate was higher. It is capped at {MAX_DEFAULT_RATE:.1%}, the "
+                   "highest seen for any model and term.")
     table = pd.DataFrame(inputs.return_curve, columns=[SEVERITY_COLUMN, RATE_COLUMN]) * 100
     st.dataframe(table, hide_index=True, column_config=_rate_columns())
     st.caption("From rr_model, for a lease of this deal written now. It assumes customers' behavior "

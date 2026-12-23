@@ -13,6 +13,8 @@ from lease_engine.forecast import DATA_FOLDER
 CUSTOMERS_PATH = DATA_FOLDER / "customers.csv"
 SEVERITIES = np.arange(-4, 5) / 10
 CREDIT_SCORE_RANGE = (300.0, 900.0)
+# Highest lifetime rate of any model and term with 1,000 leases: 48-month Chevrolet Cruze
+MAX_DEFAULT_RATE = 0.137
 
 
 @cache
@@ -79,6 +81,6 @@ def _deal_rates(
     average = pd.Series(np.average(rates, axis=0, weights=customers["leases"]), index=rates.columns)
     return {
         "return_curve": tuple((float(s), float(average[s])) for s in SEVERITIES),
-        "default_rate": float(average["default"]),
+        "default_rate": min(float(average["default"]), MAX_DEFAULT_RATE),
         "total_loss_rate": float(average["loss"]),
     }
