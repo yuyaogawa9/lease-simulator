@@ -22,14 +22,18 @@ low, middle, high = np.quantile(market_value, [0.05, 0.50, 0.95]) / inputs.msrp
 contract_residual_pct = inputs.contract_residual / inputs.msrp
 start_month = load_history().index[-1]
 vehicle = st.session_state["vehicle"]
-if vehicle is None:
+if inputs.value_path is None:
     history = load_history()
     start = f"actual auction prices for the three months to {start_month:%B %Y}"
     path = "The forecast follows the usual yearly price cycle: high in spring, low in December. "
 else:
     history = value_by_month(vehicle, inputs.term_months)[:start_month]
     start = f"this vehicle's estimated value in {start_month:%B %Y}"
-    if load_vehicles().loc[(vehicle, inputs.term_months), "warning"] == "ev":
+    if vehicle is None:
+        path = ("Past values are each maker's auction price level, averaged over recent leases. The "
+                "forecast gradually returns to each maker's average level and follows the yearly "
+                "price cycle. ")
+    elif load_vehicles().loc[(vehicle, inputs.term_months), "warning"] == "ev":
         path = ("Past values are the auction price level of all electric vehicles, applied to this "
                 "one. The forecast stays at today's level and follows the yearly price cycle. ")
     else:

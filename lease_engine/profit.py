@@ -138,12 +138,25 @@ def _payments_after_signing(inputs: LeaseInputs) -> np.ndarray:
 
 
 def _vehicle_value_path(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:
-    """Average vehicle value in months 1..term, by scenario."""
+    """Average vehicle value in months 1..term, by scenario.
+
+    From month 12 the value comes from uvpm where it covers the term. Before that, it falls
+    smoothly from the selling price to the month-12 value.
+    """
     months = np.arange(1, inputs.term_months + 1)
-    elapsed = months[:, None] / inputs.term_months
     starting_value = inputs.selling_price * (1 - inputs.first_day_depreciation)
-    on_trend = starting_value * (inputs.trend_market_value / starting_value) ** elapsed
-    return on_trend * simulated_changes(inputs, months, ndtr(scenarios.used_value_z))
+    changes = simulated_changes(inputs, months, ndtr(scenarios.used_value_z))
+    if inputs.value_by_age is None:
+        elapsed = months[:, None] / inputs.term_months
+        return starting_value * (inputs.trend_market_value / starting_value) ** elapsed * changes
+
+    shocks = changes / expected_changes(inputs, months)[:, None]
+    first_age = inputs.term_months + 1 - len(inputs.value_by_age)
+    trend = (1 + inputs.market_trend) ** (np.arange(first_age, inputs.term_months + 1) / 12)
+    modeled = (
+        inputs.starting_market_value_pct * inputs.msrp * np.array(inputs.value_by_age) * trend)
+    early = starting_value * (modeled[0] / starting_value) ** (np.arange(1, first_age) / first_age)
+    return np.concatenate([early, modeled])[:, None] * shocks
 
 
 def lease_end_market_value(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:

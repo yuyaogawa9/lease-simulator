@@ -145,3 +145,10 @@ def test_risk_explains_the_vehicles_forecast(vehicle, text):
     assert not app.exception and not app.error
     assert any(text in item.value for item in app.caption)
     assert app.session_state["inputs"].value_path == vehicle_inputs(vehicle, 36).value_path
+
+
+@pytest.mark.parametrize("term", list(CONTRACT_RESIDUAL_PCT))
+def test_only_60_months_is_marked_as_not_model_based(term):
+    app = open_screen(SCREENS[1], term)
+    warned = any("not model-based" in item.value for item in app.warning)
+    assert warned == (term == 60)

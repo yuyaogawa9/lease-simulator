@@ -6,6 +6,7 @@ from functools import cache
 
 import numpy as np
 import pandas as pd
+from uvpm.config import MIN_AGE
 from uvpm.data import add_features
 from uvpm.model import RetentionModel
 
@@ -16,6 +17,7 @@ VEHICLES_PATH = DATA_FOLDER / "vehicles.csv"
 
 # First month with enough reliable sales. Nissan's prices before October 2018 are about a third of
 # normal in the filings.
+# The average vehicle starts there too, when all makers but electric vehicles have enough sales.
 HISTORY_START = {
     "EV": "2020-01", "FORD": "2017-04", "GM": "2017-04", "NISSAN": "2018-10", "TOYOTA": "2018-04",
 }
@@ -61,20 +63,56 @@ def load_vehicles() -> pd.DataFrame:
     return table.set_index(["vehicle", "term"])
 
 
-@cache
-def value_by_month(vehicle: str, term_months: int) -> pd.Series:
-    """Value of this vehicle at the end of its term, past and forecast, relative to the forecast's start.
+def _typical_leases(vehicle: str | None, term_months: int) -> pd.DataFrame:
+    """The vehicle's row for this term, or every vehicle's; empty at terms uvpm does not cover."""
+    table = load_vehicles().reset_index()
+    return table[(table["term"] == term_months) & ((table["vehicle"] == vehicle) | (vehicle is None))]
 
-    From uvpm: actual price levels for the vehicle's maker until its data ends, then a gradual
-    return to that maker's average. Both include the season.
+
+def average_market_value_pct(term_months: int) -> float | None:
+    """Today's value for the average vehicle, weighted by recent leases; None if not covered."""
+    typical = _typical_leases(None, term_months)
+    if typical.empty:
+        return None
+    return round(float(np.average(typical["market_value_pct"], weights=typical["leases"])), 3)
+
+
+def _average_values(typical: pd.DataFrame, ages: np.ndarray, sale_months: np.ndarray) -> np.ndarray:
+    """uvpm value / MSRP at each pair of age and sale month, averaged over vehicles by leases."""
+    cars = _lease_end_cars(typical)
+    cars = cars.loc[cars.index.repeat(len(ages))].reset_index(drop=True)
+    cars["age"] = np.tile(ages, len(typical))
+    cars["sale_month"] = np.tile(sale_months, len(typical))
+    values = _model().predict(cars)["retention"].to_numpy().reshape(len(typical), len(ages))
+    return np.average(values, axis=0, weights=typical["leases"])
+
+
+@cache
+def value_by_month(vehicle: str | None, term_months: int) -> pd.Series:
+    """Lease-end value of a vehicle, past and forecast, relative to the forecast's first month.
+
+    `vehicle` None means the average of all vehicles. From uvpm: actual price levels for the
+    vehicle's maker until its data ends, then a gradual return to that maker's average. Both
+    include the season.
     """
-    car = _lease_end_cars(load_vehicles().loc[[(vehicle, term_months)]].reset_index())
+    typical = _typical_leases(vehicle, term_months)
+    group = "NISSAN" if vehicle is None else _lease_end_cars(typical)["group"].iloc[0]
     start = load_history().index[-1]
-    months = pd.period_range(HISTORY_START[car["group"].iloc[0]], start + term_months, freq="M")
-    cars = car.loc[car.index.repeat(len(months))].reset_index(drop=True)
-    cars["sale_month"] = [_month_number(month) for month in months]
-    values = pd.Series(_model().predict(cars)["retention"].to_numpy(), index=months)
+    months = pd.period_range(HISTORY_START[group], start + term_months, freq="M")
+    values = _average_values(
+        typical, np.full(len(months), term_months), np.array([_month_number(m) for m in months]))
+    values = pd.Series(values, index=months)
     return values / values[start]
+
+
+@cache
+def value_by_age(vehicle: str | None, term_months: int) -> tuple[float, ...]:
+    """Value of a car leased today at ages 12..term, relative to a lease-end car's value today."""
+    ages = np.arange(MIN_AGE, term_months + 1)
+    start = _month_number(load_history().index[-1])
+    typical = _typical_leases(vehicle, term_months)
+    today = _average_values(typical, np.array([term_months]), np.array([start]))
+    return tuple(_average_values(typical, ages, start + ages) / today)
 
 
 def vehicle_names(term_months: int) -> list[str]:

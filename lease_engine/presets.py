@@ -3,12 +3,15 @@ from dataclasses import dataclass, replace
 
 from lease_engine.deal import LEASE_END, LeaseInputs
 from lease_engine.return_rates import typical_credit_score, with_model_rates
-from lease_engine.vehicles import load_vehicles, value_by_month
+from lease_engine.vehicles import (
+    average_market_value_pct, load_vehicles, value_by_age, value_by_month,
+)
 
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
 CONTRACT_RESIDUAL_PCT = {24: 0.700, 36: 0.616, 39: 0.610, 48: 0.520, 60: 0.374}
 BASE_RESIDUAL_PCT = {24: 0.595, 36: 0.537, 39: 0.517, 48: 0.440, 60: 0.374}
-# From scripts/build_forecast.py, using the master dataset of 2026-10-11.
+# From scripts/build_forecast.py, using the master dataset of 2026-10-11. Used at 60 months, which
+# uvpm does not cover; the other terms are a check on uvpm's values.
 STARTING_MARKET_VALUE_PCT = {24: 0.613, 36: 0.568, 39: 0.556, 48: 0.506, 60: 0.429}
 VEHICLE_VOLATILITY = 0.099
 MSRP = 40_150.0
@@ -46,9 +49,9 @@ SOURCES = {
         "Median for Nissan, GM, Ford and Toyota leases of this term written in 2025-26. ABS debt "
         "is sized on this value. The 60-month value rests on only 30 leases."),
     "starting_market_value_pct": _data(
-        "What an average car coming off a lease of this term is worth today: Nissan, GM, Ford "
-        "and Toyota auction prices for June-August 2026. The forecast starts here. The 60-month "
-        "value rests on only 360 sales."),
+        "What an average car coming off a lease of this term is worth today, from the uvpm model: "
+        "all vehicles, weighted by recent leases. The forecast starts here. At 60 months, which "
+        "uvpm does not cover: auction prices, from only 360 sales."),
     "market_trend": _data(
         "Your view, not an estimate. The forecast is centered on this trend; 0% keeps it around "
         "today's level. Used values fell about 4% a year over the three years to August 2026."),
@@ -79,7 +82,9 @@ SOURCES = {
         "leases with a known outcome."),
     "insurance_deductible": _placeholder("Deducted from the insurance payout."),
     "gap_recovery": _placeholder("Share of balance above the payout that is recovered."),
-    "first_day_depreciation": _placeholder("Drop from selling price once the car is used."),
+    "first_day_depreciation": _placeholder(
+        "Drop from selling price once the car is used. Affects car values in the first 11 months; "
+        "from month 12 they come from uvpm (at 60 months, it affects the whole term)."),
     "forecast_width": _data(
         "100% uses the range simulated from 2017-2026 auction prices. Higher widens it, lower "
         "narrows it, 0% removes it. That history covers only about three separate 36-month "
@@ -94,8 +99,9 @@ SOURCES = {
     "auction_cost": _placeholder("Per returned car."),
     "disposition_fee": _placeholder("Collected from the lessee on each returned car."),
     "value_path": _data(
-        "Not in the sidebar. Average vehicle: the season alone. Other vehicles: uvpm's forecast "
-        "for the maker."),
+        "Not in the sidebar. uvpm's forecast for the vehicle; at 60 months, the season alone."),
+    "value_by_age": _data(
+        "Not in the sidebar. uvpm's value of the car from month 12 of the lease; none at 60 months."),
 }
 
 # Notes that differ once a vehicle is picked
@@ -134,8 +140,19 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         default_volatility=0.35, used_value_default_correlation=-0.30,
         monthly_servicing_cost=12.0, auction_cost=400.0, disposition_fee=0.0,
     )
-    score = typical_credit_score(None, term_months)
-    return average if score is None else with_model_rates(average, None, score, average)
+    market_value_pct = average_market_value_pct(term_months)
+    if market_value_pct is None:  # 60 months
+        return average
+    average = replace(
+        average, starting_market_value_pct=market_value_pct, **_model_values(None, term_months))
+    return with_model_rates(average, None, typical_credit_score(None, term_months), average)
+
+
+def _model_values(vehicle: str | None, term_months: int) -> dict:
+    return {
+        "value_path": tuple(value_by_month(vehicle, term_months).tail(term_months + 1)),
+        "value_by_age": value_by_age(vehicle, term_months),
+    }
 
 
 def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
@@ -150,6 +167,6 @@ def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
         base_residual_pct=float(typical["base_residual_pct"]),
         starting_market_value_pct=float(typical["market_value_pct"]),
         residual_subvention=float(subvention_pct * msrp),
-        value_path=tuple(value_by_month(vehicle, term_months).tail(term_months + 1)),
+        **_model_values(vehicle, term_months),
     )
     return with_model_rates(deal, vehicle, typical_credit_score(vehicle, term_months), deal)

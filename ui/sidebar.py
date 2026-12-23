@@ -87,6 +87,9 @@ def read_inputs() -> LeaseInputs:
             help="Loads the MSRP, residuals and market value of this model. Changing it resets "
                  "every entry below. Models with at least 100 recent leases of this term are "
                  "listed; there are none at 60 months.")
+        if preset_inputs(term).value_path is None:
+            st.warning(f"{term}-month leases are not model-based: there are too few recent ones. "
+                       "Values and rates are older averages.")
         if vehicle == AVERAGE_VEHICLE:
             preset, sources, key = preset_inputs(term), SOURCES, str(term)
         else:
@@ -96,7 +99,8 @@ def read_inputs() -> LeaseInputs:
             if warning:
                 st.warning(VEHICLE_WARNINGS[warning])
         st.session_state["vehicle"] = None if vehicle == AVERAGE_VEHICLE else vehicle
-        entries: dict[str, object] = {"term_months": term, "value_path": preset.value_path}
+        entries: dict[str, object] = {
+            "term_months": term, "value_path": preset.value_path, "value_by_age": preset.value_by_age}
         for group, input_rows in GROUPS.items():
             with st.expander(group, expanded=group in ("Deal", "Residual", "Incentives")):
                 for name, label, kind, step in input_rows:

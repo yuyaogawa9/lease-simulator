@@ -66,6 +66,9 @@ class LeaseInputs:
     # Expected used value in months 0..term relative to month 0, before the trend; includes the
     # season. None means the season alone.
     value_path: tuple[float, ...] | None = None
+    # Expected value of this car at ages 12..term, before the trend, relative to the starting
+    # market value. None means a smooth fall from the selling price to the lease-end value.
+    value_by_age: tuple[float, ...] | None = None
 
     def __post_init__(self) -> None:
         _validate_ranges(self)
