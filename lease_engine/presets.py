@@ -1,7 +1,8 @@
 """Starting assumptions by lease term, and where each one comes from."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from lease_engine.deal import LEASE_END, LeaseInputs
+from lease_engine.vehicles import load_vehicles
 
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
 CONTRACT_RESIDUAL_PCT = {24: 0.700, 36: 0.616, 39: 0.610, 48: 0.520, 60: 0.374}
@@ -91,6 +92,20 @@ SOURCES = {
     "disposition_fee": _placeholder("Collected from the lessee on each returned car."),
 }
 
+# Notes that differ once a vehicle is picked
+VEHICLE_SOURCES = {
+    "msrp": _data("Median MSRP for this model and term, on leases written in 2025-26."),
+    "selling_price": _placeholder("Set at the same share of MSRP as the average vehicle."),
+    "base_residual_pct": _data(
+        "Median for this model and term, on leases written in 2025-26. ABS debt is sized on "
+        "this value."),
+    "starting_market_value_pct": _data(
+        "What this model is worth today at the end of a lease of this term, from the uvpm model. "
+        "The forecast starts here. It does not update if you edit the MSRP or residual."),
+    "residual_subvention": _data(
+        "Contract residual above base residual, from the medians for this model and term."),
+}
+
 
 def preset_inputs(term_months: int) -> LeaseInputs:
     if term_months not in CONTRACT_RESIDUAL_PCT:
@@ -112,4 +127,19 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         market_trend=0.0, forecast_width=1.0, vehicle_volatility=VEHICLE_VOLATILITY,
         default_volatility=0.35, used_value_default_correlation=-0.30,
         monthly_servicing_cost=12.0, auction_cost=400.0, disposition_fee=0.0,
+    )
+
+
+def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
+    """The starting deal for this term, with the vehicle's own MSRP, residuals and market value."""
+    average = preset_inputs(term_months)
+    typical = load_vehicles().loc[(vehicle, term_months)]
+    msrp = float(typical["msrp"])
+    subvention_pct = max(typical["contract_residual_pct"] - typical["base_residual_pct"], 0.0)
+    return replace(
+        average, msrp=msrp,
+        selling_price=round(average.selling_price / average.msrp * msrp),
+        base_residual_pct=float(typical["base_residual_pct"]),
+        starting_market_value_pct=float(typical["market_value_pct"]),
+        residual_subvention=float(subvention_pct * msrp),
     )

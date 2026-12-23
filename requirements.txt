@@ -3,4 +3,5 @@ pandas==3.1.2
 scipy==1.17.1
 plotly==7.2.0
 streamlit==1.69.0
+uvpm @ git+https://github.com/yuyaogawa9/uvpm@9c7d546d35761493444c3cb4851b6e98eb37e98a
 pytest==9.2.0

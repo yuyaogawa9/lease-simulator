@@ -4,7 +4,9 @@ from streamlit.testing.v1 import AppTest
 
 from lease_engine.compare import compare_offers
 from lease_engine.deal import monthly_payment
-from lease_engine.presets import CONTRACT_RESIDUAL_PCT, preset_inputs
+from lease_engine.presets import (
+    CONTRACT_RESIDUAL_PCT, VEHICLE_SOURCES, preset_inputs, vehicle_inputs,
+)
 from lease_engine.profit import lease_end_market_value, simulate
 from lease_engine.scenarios import draw_scenarios
 from ui.formatting import markdown_money, money
@@ -84,3 +86,24 @@ def test_invalid_entry_shows_an_error_not_a_crash():
     app.run()
     assert not app.exception
     assert "net cap cost" in app.error[0].value
+
+
+def pick_vehicle(vehicle: str) -> AppTest:
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    return app.selectbox(key="vehicle_36").set_value(vehicle).run()
+
+
+def test_picking_a_vehicle_loads_its_values_and_changing_term_works():
+    app = pick_vehicle("NISSAN ROGUE AWD")
+    assert not app.exception and not app.error and not app.sidebar.warning
+    shown, expected = app.session_state["inputs"], vehicle_inputs("NISSAN ROGUE AWD", 36)
+    for name in VEHICLE_SOURCES:
+        assert getattr(shown, name) == pytest.approx(getattr(expected, name), rel=1e-3)
+    app.selectbox(key="term").set_value(60).run()
+    assert not app.exception and not app.error
+    assert app.session_state["inputs"].msrp == preset_inputs(60).msrp
+
+
+def test_electric_vehicle_shows_a_warning():
+    app = pick_vehicle("FORD MACH E")
+    assert "Electric vehicle" in app.sidebar.warning[0].value

@@ -138,7 +138,7 @@ On returned cars held out of the fit, the average error was about $1,660, or 8%,
 - **Mercedes-Benz:** never uses the return code.
 - **BMW:** too few coded terminations.
 
-**Why not the sale price on bought cars?** It is the buyout price, not a market value. **Why not `uvpm`?** It has no input for market conditions over time.
+**Why not the sale price on bought cars?** It is the buyout price, not a market value. **Why not `uvpm`?** This table was built before `uvpm` had a market index. It now has one, and sets the market value of individual vehicles (below); the return table has not been rebuilt with it.
 
 **Limits**
 
@@ -164,6 +164,24 @@ These figures are from before gains were capped and the season was added. The ta
 
 A table with more returns can show a smaller loss. When a car is worth more than its contract residual, the lender keeps the gain (up to the cap) if it is returned, but not if it is bought.
 
+## Vehicles
+
+Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-12-22, and priced by `uvpm`.
+
+- **What a vehicle changes:** MSRP, selling price, base residual, subvention and today's market value. Everything else stays at the average vehicle's starting value.
+- **Residuals and MSRP** are medians for that model and term, on leases written since January 2025. Models need 100 leases of a term to be listed, so there are none at 60 months.
+- **Market value** is the `uvpm` value of that model at the end of the lease term, sold in August 2026, when the used-value forecast starts. It is not `uvpm`'s forecast for the future lease end: the simulator adds its own trend, season and uncertainty, and using both would count market moves twice.
+- **`uvpm`'s own ranges are not used.** They are too narrow beyond a year.
+- **It agrees with the average vehicle.** Weighted by leases, the vehicles average 61.6%, 58.2%, 55.4% and 53.6% of MSRP at 24, 36, 39 and 48 months, against 61.3%, 56.8%, 55.6% and 50.6% for the average vehicle.
+
+**Limits**
+
+- **Return behavior is not vehicle-specific.** Every vehicle uses the pooled return table, although makers differ a lot (see the return table's limits).
+- **Nor are the forecast width and car-to-car spread.** Electric vehicles are probably riskier than shown.
+- **Electric vehicles:** past `uvpm` forecasts were 5 to 11 points too high beyond a year. The app shows a warning.
+- **The "Actual" line on the Risk chart is the whole market,** scaled to the vehicle's value today. It is not that model's own price history.
+- **Names come from the filings,** so some are cut short, such as "TOYOTA COROLLA CR" for Corolla Cross.
+
 ## App structure
 
 - **Screens live in `screens/`, not `pages/`.** Streamlit treats a folder named `pages/` as its own page list. In the app tests this skipped `app.py` on each rerun, so sidebar changes were ignored and 28 tests failed.
@@ -171,7 +189,7 @@ A table with more returns can show a smaller loss. When a car is worth more than
 
 ## Left out of version 1
 
-- **Would add first:** APR subvention, and links to `uvpm` and `termination_model`.
+- **Would add first:** APR subvention, and a link to `termination_model`.
 - **Breaks the 1-1 match:** early payoffs and pull-aheads.
 - **Not modeled:** excess mileage and wear, sales-volume lift, taxes, ABS tranches and triggers.
 - **Not in the app:** multi-vehicle program grids, saved scenarios, live S3 data.

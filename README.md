@@ -23,8 +23,9 @@ The app opens at http://localhost:8501.
 ## Using it
 
 1. Choose a lease term. This loads starting values for that term and **resets anything you have entered**.
-2. Edit the sidebar. All three screens use the same entries.
-3. On **Cash vs. residual**, enter the incentive as a cash amount. It replaces the sidebar's rebate and subvention on that screen only, and the matching residual support is calculated for you.
+2. Choose a vehicle, or keep the average. This loads that model's MSRP, residuals and market value, and also **resets anything you have entered**.
+3. Edit the sidebar. All three screens use the same entries.
+4. On **Cash vs. residual**, enter the incentive as a cash amount. It replaces the sidebar's rebate and subvention on that screen only, and the matching residual support is calculated for you.
 
 ## Reading the results
 
@@ -57,6 +58,7 @@ The residuals, used-value forecast and return table come from the lease ABS mast
 .venv/bin/python -m scripts.build_return_curve
 .venv/bin/python -m scripts.build_residuals
 .venv/bin/python -m scripts.build_forecast
+.venv/bin/python -m scripts.build_vehicles
 ```
 
 Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESIDUAL_PCT`, `STARTING_MARKET_VALUE_PCT` and `VEHICLE_VOLATILITY` in `lease_engine/presets.py`. `build_forecast` also updates the files in `data/`, so copy its values at the same time.
@@ -82,3 +84,7 @@ Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESI
 | `tests/` | Engine tests and headless app tests |
 
 Model choices and limitations are in [DECISIONS.md](DECISIONS.md).
+
+## Updating the vehicle model
+
+Each vehicle's market value comes from [uvpm](https://github.com/yuyaogawa9/uvpm), installed from the commit named in `requirements.txt`. To use a newer model, change that commit and reinstall.

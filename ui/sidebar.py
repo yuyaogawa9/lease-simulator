@@ -3,8 +3,18 @@ import pandas as pd
 import streamlit as st
 
 from lease_engine.deal import LEASE_END, UPFRONT, LeaseInputs
-from lease_engine.presets import CONTRACT_RESIDUAL_PCT, SOURCES, preset_inputs
+from lease_engine.presets import (
+    CONTRACT_RESIDUAL_PCT, SOURCES, VEHICLE_SOURCES, Source, preset_inputs, vehicle_inputs,
+)
+from lease_engine.vehicles import load_vehicles, vehicle_names
 
+AVERAGE_VEHICLE = "Average vehicle"
+VEHICLE_WARNINGS = {
+    "ev": "Electric vehicle: prices have kept falling, so past uvpm forecasts were too high. "
+          "Consider a lower market value or a negative trend.",
+    "no_sales": "No auction sales of this model yet. Its market value is based on an average "
+                "model of the same make.",
+}
 SETTLEMENT_LABELS = {LEASE_END: "At lease end", UPFRONT: "Upfront"}
 
 # (field, label, step); percent fields are shown as 6.0 and stored as 0.06
@@ -64,16 +74,30 @@ def read_inputs() -> LeaseInputs:
             format_func=lambda months: f"{months} months", key="term",
             help="Changing the term resets every entry below to that term's starting values.")
         st.caption("\\* Placeholder. Replace it with your own assumption.")
-        preset = preset_inputs(term)
+        vehicle = st.selectbox(
+            "Vehicle (loads starting values)", [AVERAGE_VEHICLE, *vehicle_names(term)],
+            key=f"vehicle_{term}",
+            help="Loads the MSRP, residuals and market value of this model. Changing it resets "
+                 "every entry below. Models with at least 100 recent leases of this term are "
+                 "listed; there are none at 60 months.")
+        if vehicle == AVERAGE_VEHICLE:
+            preset, sources, key = preset_inputs(term), SOURCES, str(term)
+        else:
+            preset, sources = vehicle_inputs(vehicle, term), SOURCES | VEHICLE_SOURCES
+            key = f"{term}_{vehicle}"
+            warning = load_vehicles().loc[(vehicle, term), "warning"]
+            if warning:
+                st.warning(VEHICLE_WARNINGS[warning])
         entries: dict[str, object] = {"term_months": term}
         for group, input_rows in GROUPS.items():
             with st.expander(group, expanded=group in ("Deal", "Residual", "Incentives")):
                 for name, label, kind, step in input_rows:
-                    entries[name] = _number_entry(name, label, kind, step, preset)
+                    entries[name] = _number_entry(
+                        name, label, kind, step, preset, sources[name], key)
                 if group == "Incentives":
-                    entries["support_settlement"] = _settlement_entry(preset)
+                    entries["support_settlement"] = _settlement_entry(preset, key)
         with st.expander("Return behavior"):
-            entries["return_curve"] = _return_curve_entry(preset)
+            entries["return_curve"] = _return_curve_entry(preset, key)
     try:
         return LeaseInputs(**entries)
     except ValueError as error:
@@ -81,27 +105,29 @@ def read_inputs() -> LeaseInputs:
         st.stop()
 
 
-def _label(name: str, label: str) -> str:
-    return f"{label} \\*" if SOURCES[name].is_placeholder else label
+def _label(source: Source, label: str) -> str:
+    return f"{label} \\*" if source.is_placeholder else label
 
 
-def _number_entry(name: str, label: str, kind: str, step: float, preset: LeaseInputs) -> float:
+def _number_entry(
+    name: str, label: str, kind: str, step: float, preset: LeaseInputs, source: Source, key: str,
+) -> float:
     scale = 100.0 if kind == PERCENT else 1.0
     entry = st.number_input(
-        _label(name, label), value=round(getattr(preset, name) * scale, 4), step=step,
+        _label(source, label), value=round(getattr(preset, name) * scale, 4), step=step,
         format="%.0f" if kind == DOLLAR else "%.2f",
-        help=SOURCES[name].note, key=f"{name}_{preset.term_months}")
+        help=source.note, key=f"{name}_{key}")
     return entry / scale
 
 
-def _settlement_entry(preset: LeaseInputs) -> str:
+def _settlement_entry(preset: LeaseInputs, key: str) -> str:
     return st.radio(
-        _label("support_settlement", "Residual support is paid"), list(SETTLEMENT_LABELS),
+        _label(SOURCES["support_settlement"], "Residual support is paid"), list(SETTLEMENT_LABELS),
         format_func=SETTLEMENT_LABELS.get, help=SOURCES["support_settlement"].note,
-        key=f"support_settlement_{preset.term_months}")
+        key=f"support_settlement_{key}")
 
 
-def _return_curve_entry(preset: LeaseInputs) -> tuple[tuple[float, float], ...]:
+def _return_curve_entry(preset: LeaseInputs, key: str) -> tuple[tuple[float, float], ...]:
     severity_column, rate_column = "Market vs. contract (%)", "Return rate (%)"
     st.caption(SOURCES["return_curve"].note)
     table = pd.DataFrame(preset.return_curve, columns=[severity_column, rate_column]) * 100
@@ -115,6 +141,6 @@ def _return_curve_entry(preset: LeaseInputs) -> tuple[tuple[float, float], ...]:
                 "Returned", width=80, format="%.1f%%",
                 help="Share of customers who return the car."),
         },
-        key=f"return_curve_{preset.term_months}")
+        key=f"return_curve_{key}")
     complete_rows = edited.dropna().sort_values(severity_column) / 100
     return tuple(complete_rows.itertuples(index=False, name=None))
