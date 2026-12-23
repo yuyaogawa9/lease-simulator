@@ -1,4 +1,5 @@
 """Runs each screen headlessly to catch errors and check displayed values against the engine."""
+import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -98,7 +99,7 @@ def test_picking_a_vehicle_loads_its_values_and_changing_term_works():
     assert not app.exception and not app.error and not app.sidebar.warning
     shown, expected = app.session_state["inputs"], vehicle_inputs("NISSAN ROGUE AWD", 36)
     for name in VEHICLE_SOURCES:
-        assert getattr(shown, name) == pytest.approx(getattr(expected, name), rel=1e-3)
+        np.testing.assert_allclose(getattr(shown, name), getattr(expected, name), rtol=1e-3, atol=1e-3)
     app.selectbox(key="term").set_value(60).run()
     assert not app.exception and not app.error
     assert app.session_state["inputs"].msrp == preset_inputs(60).msrp

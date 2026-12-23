@@ -2,6 +2,7 @@
 from dataclasses import dataclass, replace
 
 from lease_engine.deal import LEASE_END, LeaseInputs
+from lease_engine.return_rates import lease_end_rates
 from lease_engine.vehicles import load_vehicles
 
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
@@ -12,7 +13,8 @@ STARTING_MARKET_VALUE_PCT = {24: 0.613, 36: 0.568, 39: 0.556, 48: 0.506, 60: 0.4
 VEHICLE_VOLATILITY = 0.099
 MSRP = 40_150.0
 
-# From scripts/build_return_curve.py, using the master dataset of 2026-10-11.
+# For 60-month leases, which rr_model does not cover. The return table is from
+# scripts/build_return_curve.py, using the master dataset of 2026-10-11.
 RETURN_CURVE = (
     (-0.30, 0.974), (-0.20, 0.895), (-0.10, 0.684), (0.0, 0.367),
     (0.10, 0.157), (0.20, 0.078), (0.30, 0.063),
@@ -63,17 +65,19 @@ SOURCES = {
     "advance_rate": _placeholder("ABS debt as a share of securitized value."),
     "required_return": _placeholder("Annual return required on the part ABS does not fund."),
     "return_curve": _data(
-        "From 865,000 Nissan, GM, Ford and Toyota leases that ended near maturity in 2023-2026. "
-        "Return rates differ by maker and were higher before 2021; see DECISIONS.md."),
+        "From rr_model, for a lease of this term written now and reaching maturity. It assumes "
+        "customers' behavior gradually returns to its 2017-2026 average. At 60 months: actual "
+        "rates for all makers in 2023-2026. See DECISIONS.md."),
     "default_rate": _data(
-        "Lifetime rate: repossessions among leases with a known outcome. Probably low, "
-        "because some repossessions are uncoded."),
+        "Lifetime rate of repossession for this term, before any early return or payoff, from "
+        "rr_model. At 60 months: the share of all leases with a known outcome."),
     "repo_haircut": _placeholder("Discount to market value on a repossessed car."),
     "repo_cost": _placeholder("Repossession and transport cost per car."),
     "deficiency_recovery": _placeholder("Share of the unpaid balance collected after sale."),
     "total_loss_rate": _data(
-        "Lifetime rate: 'other terminations' in the dataset. Probably high, because that "
-        "group is not only insurance losses."),
+        "Lifetime rate of 'other terminations' for this term, before any early return or payoff, "
+        "from rr_model. That group is not only insurance losses. At 60 months: the share of all "
+        "leases with a known outcome."),
     "insurance_deductible": _placeholder("Deducted from the insurance payout."),
     "gap_recovery": _placeholder("Share of balance above the payout that is recovered."),
     "first_day_depreciation": _placeholder("Drop from selling price once the car is used."),
@@ -104,6 +108,16 @@ VEHICLE_SOURCES = {
         "The forecast starts here. It does not update if you edit the MSRP or residual."),
     "residual_subvention": _data(
         "Contract residual above base residual, from the medians for this model and term."),
+    "return_curve": _data(
+        "From rr_model, for this maker's leases of this term, written now and reaching maturity. "
+        "It assumes customers' behavior gradually returns to its 2017-2026 average. Electric "
+        "vehicles of all makers share one table. See DECISIONS.md."),
+    "default_rate": _data(
+        "Lifetime rate of repossession for this maker and term, before any early return or "
+        "payoff, from rr_model."),
+    "total_loss_rate": _data(
+        "Lifetime rate of 'other terminations' for this maker and term, before any early return "
+        "or payoff, from rr_model. That group is not only insurance losses."),
 }
 
 
@@ -112,7 +126,7 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         raise ValueError(f"No preset for {term_months} months; use {list(CONTRACT_RESIDUAL_PCT)}")
     base_residual_pct = BASE_RESIDUAL_PCT[term_months]
     subvention_pct = CONTRACT_RESIDUAL_PCT[term_months] - base_residual_pct
-    return LeaseInputs(
+    average = LeaseInputs(
         msrp=MSRP, selling_price=38_000.0, acquisition_fee=695.0, down_payment=2_000.0,
         term_months=term_months, apr=0.06,
         base_residual_pct=base_residual_pct,
@@ -128,10 +142,11 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         default_volatility=0.35, used_value_default_correlation=-0.30,
         monthly_servicing_cost=12.0, auction_cost=400.0, disposition_fee=0.0,
     )
+    return replace(average, **lease_end_rates("ALL", term_months))
 
 
 def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
-    """The starting deal for this term, with the vehicle's own MSRP, residuals and market value."""
+    """The starting deal for this term, with the vehicle's own values and its maker's rates."""
     average = preset_inputs(term_months)
     typical = load_vehicles().loc[(vehicle, term_months)]
     msrp = float(typical["msrp"])
@@ -142,4 +157,5 @@ def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
         base_residual_pct=float(typical["base_residual_pct"]),
         starting_market_value_pct=float(typical["market_value_pct"]),
         residual_subvention=float(subvention_pct * msrp),
+        **lease_end_rates(typical["group"], term_months),
     )

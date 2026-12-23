@@ -61,6 +61,12 @@ The residuals, used-value forecast and return table come from the lease ABS mast
 .venv/bin/python -m scripts.build_vehicles
 ```
 
+The return, default and total-loss rates come from [rr_model](https://github.com/yuyaogawa9/rr_model). To update them, install it in a separate environment and run this from here:
+
+```bash
+python -m rr_model.training table --out data/return_rates.csv
+```
+
 Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESIDUAL_PCT`, `STARTING_MARKET_VALUE_PCT` and `VEHICLE_VOLATILITY` in `lease_engine/presets.py`. `build_forecast` also updates the files in `data/`, so copy its values at the same time.
 
 ## Code
@@ -76,7 +82,7 @@ Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESI
 | `lease_engine/presets.py` | Starting values and the source of each one |
 | `ui/` | Sidebar, charts, formatting, cached engine calls |
 | `screens/` | The three screens |
-| `scripts/build_return_curve.py` | Builds the return table from the lease ABS data |
+| `scripts/build_return_curve.py` | Builds the earlier return table, used at 60 months only |
 | `scripts/build_forecast.py` | Builds the used-value forecast from the same data |
 | `scripts/build_market_value.py` | Market value by term, used by the forecast |
 | `data/` | Saved used-value history and forecast |

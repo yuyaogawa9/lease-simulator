@@ -97,7 +97,7 @@ def read_inputs() -> LeaseInputs:
                 if group == "Incentives":
                     entries["support_settlement"] = _settlement_entry(preset, key)
         with st.expander("Return behavior"):
-            entries["return_curve"] = _return_curve_entry(preset, key)
+            entries["return_curve"] = _return_curve_entry(preset, sources["return_curve"], key)
     try:
         return LeaseInputs(**entries)
     except ValueError as error:
@@ -127,9 +127,11 @@ def _settlement_entry(preset: LeaseInputs, key: str) -> str:
         key=f"support_settlement_{key}")
 
 
-def _return_curve_entry(preset: LeaseInputs, key: str) -> tuple[tuple[float, float], ...]:
+def _return_curve_entry(
+    preset: LeaseInputs, source: Source, key: str,
+) -> tuple[tuple[float, float], ...]:
     severity_column, rate_column = "Market vs. contract (%)", "Return rate (%)"
-    st.caption(SOURCES["return_curve"].note)
+    st.caption(source.note)
     table = pd.DataFrame(preset.return_curve, columns=[severity_column, rate_column]) * 100
     edited = st.data_editor(
         table.round(1), num_rows="dynamic", hide_index=True,

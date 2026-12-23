@@ -45,8 +45,8 @@ Values marked with `*` in the app are placeholders, not estimates. The residuals
 | Value | Limit |
 |---|---|
 | MSRP, $40,150 | Median across all years and makers. New leases are higher: about $45,000 at 36 months |
-| Default rate, 1.4% | Probably low: some repossessions are not coded as such |
-| Total-loss rate, 3.4% | Probably high: it covers all "other" terminations |
+| Default rate, 1.4% (60 months only) | Probably low: some repossessions are not coded as such |
+| Total-loss rate, 3.4% (60 months only) | Probably high: it covers all "other" terminations |
 
 **Replace the funding inputs (ABS rate, advance rate and required return) before relying on any result.** These are placeholders, as are default volatility and its correlation with used values.
 
@@ -118,9 +118,31 @@ Values are % of MSRP for the average car. "Market value today" is what a car com
 | 1.5 times the width | 64% | -$1,330 | -$5,945 | $566 better |
 | Starting from the 12-month average, 59.5% | 61% | -$620 | -$3,385 | $787 better |
 
-## Return table
+## Return, default and total-loss rates
 
-Built by `scripts/build_return_curve.py` from the lease ABS master dataset of 2026-10-11.
+`data/return_rates.csv` is built by [rr_model](https://github.com/yuyaogawa9/rr_model), a competing-risk model of how leases end, from the master dataset of 2026-12-22. It has one row per maker group and term. Electric vehicles are their own group.
+
+- **What the rates mean.** The return rate is for leases that reach maturity, at each severity. Default and total-loss rates are lifetime rates before any early return or payoff, which is how the simulator uses them.
+- **They are for a lease written now.** `rr_model` tracks how willing customers are to return a car at the same severity and lets that drift back to its 2017-26 average. This was the most accurate choice in its backtest, but at 36 months and equal value it gives 23% for Toyota and 25% for Nissan, against 5% and 50% today. Edit the table in the sidebar to test today's behavior.
+- **"Average vehicle" uses all makers together,** weighted by recent leases. At 39 months these are mostly Nissans.
+- **Toyota at 24 months** has too few leases and uses all makers.
+- **60 months is not covered.** It keeps the earlier table below and the earlier default and total-loss rates.
+- **Long terms are weaker.** Few 48-month leases have finished, above all electric ones, where the default rate is 11%.
+
+**Effect on the average starting deal, $2,000 incentive**
+
+| Term | Expected lender profit, before | After | Residual support vs. cash, before | After |
+|---|---|---|---|---|
+| 24 months | -$1,092 | -$1,120 | $643 better | $548 better |
+| 36 months | -$930 | -$943 | $602 better | $628 better |
+| 39 months | -$1,258 | -$1,217 | $475 better | $610 better |
+| 48 months | -$682 | -$798 | $719 better | $699 better |
+
+Other tables in this document were made with the earlier rates.
+
+## Earlier return table
+
+Used at 60 months only. Built by `scripts/build_return_curve.py` from the lease ABS master dataset of 2026-10-11.
 
 **Method**
 
@@ -168,7 +190,7 @@ A table with more returns can show a smaller loss. When a car is worth more than
 
 Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-12-22, and priced by `uvpm`.
 
-- **What a vehicle changes:** MSRP, selling price, base residual, subvention and today's market value. Everything else stays at the average vehicle's starting value.
+- **What a vehicle changes:** MSRP, selling price, base residual, subvention, today's market value, and its maker's return, default and total-loss rates. Everything else stays at the average vehicle's starting value.
 - **Residuals and MSRP** are medians for that model and term, on leases written since January 2025. Models need 100 leases of a term to be listed, so there are none at 60 months.
 - **Market value** is the `uvpm` value of that model at the end of the lease term, sold in August 2026, when the used-value forecast starts. It is not `uvpm`'s forecast for the future lease end: the simulator adds its own trend, season and uncertainty, and using both would count market moves twice.
 - **`uvpm`'s own ranges are not used.** They are too narrow beyond a year.
@@ -176,8 +198,8 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 
 **Limits**
 
-- **Return behavior is not vehicle-specific.** Every vehicle uses the pooled return table, although makers differ a lot (see the return table's limits).
-- **Nor are the forecast width and car-to-car spread.** Electric vehicles are probably riskier than shown.
+- **Return behavior is by maker and term, not by model.**
+- **The forecast width and car-to-car spread are the same for every vehicle.** Electric vehicles are probably riskier than shown.
 - **Electric vehicles:** past `uvpm` forecasts were 5 to 11 points too high beyond a year. The app shows a warning.
 - **The "Actual" line on the Risk chart is the whole market,** scaled to the vehicle's value today. It is not that model's own price history.
 - **Names come from the filings,** so some are cut short, such as "TOYOTA COROLLA CR" for Corolla Cross.
