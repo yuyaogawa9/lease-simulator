@@ -48,7 +48,7 @@ def test_forecast_follows_the_vehicles_path_from_todays_value():
 def test_makers_have_different_history_and_forecast():
     start = load_history().index[-1]
     toyota, nissan = value_by_month("TOYOTA CAMRY", 36), value_by_month("NISSAN ROGUE AWD", 36)
-    assert toyota.iloc[-1] > 1.02 and nissan.iloc[-1] < 0.98
+    assert toyota.iloc[-1] > 1.02 and nissan.iloc[-1] < 0.99
     assert toyota[:start].max() > nissan[:start].max() + 0.1
     assert nissan.min() > 0.7  # Nissan's wrong prices before October 2018 are left out
 

@@ -128,12 +128,12 @@ Values are % of MSRP for the average car, before the change to `uvpm`. "Market v
 - **Customers are a mix, not one average customer.** `data/customers.csv` splits recent leases of each model and term into 10 credit score bands, each with 3 levels of the share of MSRP financed. Defaults come mostly from low scores with a high share financed, so one average customer would understate them. "Average vehicle" uses the customers of every vehicle, weighted by leases.
 - **Average credit score** moves every customer's score by the same amount, within 300 to 900.
 - **Price.** The starting selling price is a placeholder, so customers keep the share of MSRP financed on recent leases. A change to the deal's net cap cost moves them all from there.
-- **The default rate is capped at 13.7%.** This is the highest lifetime rate of any model and term with at least 1,000 leases (48-month Chevrolet Cruze), measured before early returns and payoffs. Among the starting deals it affects only the 48-month Equinox EV, where the model gives 29%. Low credit scores can also reach it. Rates entered by hand are not capped.
-- **Checked against real leases.** Before the cap, over the 232 vehicle and term combinations, weighted by leases, the starting deals give 2.0% default, 1.0% total loss and 36.5% returned at equal value. Scoring real leases of the same vehicles gives 2.1%, 1.0% and 36.6%.
+- **The default rate is capped at 13.7%.** This is the highest lifetime rate of any model and term with at least 1,000 leases (48-month Chevrolet Cruze), measured before early returns and payoffs. Among the starting deals it affects only the 48-month Equinox EV, where the model gives 27%. Low credit scores can also reach it. Rates entered by hand are not capped.
+- **Checked against real leases.** Before the cap, over the 232 vehicle and term combinations, weighted by leases, the starting deals give 2.0% default, 1.0% total loss and 36.5% returned at equal value. Scoring real leases of the same vehicles gives 2.1%, 1.0% and 36.6%. This check was made before the December 2026 retraining.
 
 **Limits**
 
-- **Behavior is assumed to go back to its 2017-26 average.** This was the most accurate choice in `rr_model`'s backtest, but for 36-month leases at equal value it gives about 23% for Toyota and 25% for Nissan, against 5% and 50% today. To test today's behavior, tick "Enter my own rates".
+- **Behavior is assumed to go back to its 2017-26 average.** This was the most accurate choice in `rr_model`'s backtest, but for 36-month leases at equal value it gives about 23% for Toyota and 35% for Nissan, against 5% and 50% today. To test today's behavior, tick "Enter my own rates".
 - **Credit score effects are associations.** They come from who leased in the past, not from an experiment.
 - **60 months is not covered.** It keeps the earlier table below and the earlier default and total-loss rates.
 - **Long terms are weaker.** Few 48-month leases have finished, above all electric ones.
@@ -203,13 +203,13 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 - **What a vehicle changes:** MSRP, selling price, base residual, subvention, today's market value, and the `rr_model` rates. Everything else stays at the average vehicle's starting value.
 - **Residuals and MSRP** are medians for that model and term, on leases written since January 2025. Models need 100 leases of a term to be listed, so there are none at 60 months.
 - **Market value** is the `uvpm` value of that model at the end of the lease term, sold in August 2026, when the used-value forecast starts. The forecast from there is described below.
-- **The forecast line follows the maker.** It is `uvpm`'s path for that vehicle: the maker's price level closes 5% of the gap to its own average each month, plus the season. Over 36 months from August 2026 this is about +3% for Toyota, +1% for Ford, -2% for GM and -3% for Nissan. Electric vehicles are one group and stay level, because they have no full market cycle yet. The trend in the sidebar is added on top.
+- **The forecast line follows the maker.** It is `uvpm`'s path for that vehicle: the maker's price level closes 5% of the gap to its own average each month, plus the season. Over 36 months from August 2026 this is about +3% for Toyota, +1% for Ford, -2% for GM and Nissan. Electric vehicles are one group and stay level, because they have no full market cycle yet. The trend in the sidebar is added on top.
 - **This beat a flat line in a backtest.** From 13 to 17 starting months per maker since August 2020, the middle line missed the maker's actual price level by 7% on average after 36 months, against 14% for a flat line. The periods overlap and the index was estimated once on all the data, so treat this as support, not proof.
 - **The history line is the maker's price index,** applied to the vehicle. It starts when the maker has enough sales: 2017 for Ford and GM, 2018 for Toyota and Nissan, 2020 for electric vehicles. Nissan's prices before October 2018 are about a third of normal in the filings and are left out. Months with few sales, mostly Toyota and electric vehicles in 2021-23, are noisy.
 - **The range has the same width for every vehicle,** from the market-wide simulation. Ranges built from each maker's own price moves were tested and were no better overall: over 36 months they held 79% of outcomes in the 90% range, the same as the shared one, and only 17% for electric vehicles, against 67%.
 - **`uvpm`'s own ranges are not used.** They are too narrow beyond a year.
-- **"Average vehicle" is the average of all vehicles,** weighted by recent leases, for today's value, history and forecast. It is close to the separate auction estimate in "Used-value forecast": 58.6%, 57.5%, 55.0% and 53.0% of MSRP at 24, 36, 39 and 48 months, against 61.3%, 56.8%, 55.6% and 50.6%.
-- **The average 24-month car is worth less than its base residual** (58.6% against 59.5%). Recent 24-month leases are heavy in F-150s and Equinox EVs, which hold value poorly. This makes the 24-month deal look worse than before.
+- **"Average vehicle" is the average of all vehicles,** weighted by recent leases, for today's value, history and forecast. It is close to the separate auction estimate in "Used-value forecast": 58.5%, 57.4%, 54.8% and 53.1% of MSRP at 24, 36, 39 and 48 months, against 61.3%, 56.8%, 55.6% and 50.6%.
+- **The average 24-month car is worth less than its base residual** (58.5% against 59.5%). Recent 24-month leases are heavy in F-150s and Equinox EVs, which hold value poorly. This makes the 24-month deal look worse than before.
 - **Values during the lease,** which set the loss on repossessions and total losses, are `uvpm`'s value at the car's age that month, from month 12. `uvpm` does not cover newer cars, so months 1 to 11 fall smoothly from the selling price, less first-day depreciation, to the month-12 value. A change to market value or used values moves every month from 12 on by the same percentage.
 - **60 months uses neither model.** There are too few recent leases. The app shows a warning.
 
@@ -221,6 +221,17 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 | 36 months | -$920 | -$886 | $642 better | $661 better |
 | 39 months | -$1,207 | -$1,246 | $614 better | $584 better |
 | 48 months | -$768 | -$567 | $705 better | $906 better |
+
+**Effect of retraining both models without the wrong early Nissan prices (December 2026), $2,000 incentive**
+
+| Term | Returned at equal value, before | After | Expected lender profit, before | After | Residual support vs. cash, before | After |
+|---|---|---|---|---|---|---|
+| 24 months | 51.3% | 53.3% | -$1,658 | -$1,627 | $341 better | $341 better |
+| 36 months | 36.7% | 41.8% | -$886 | -$896 | $661 better | $612 better |
+| 39 months | 26.1% | 34.3% | -$1,246 | -$1,332 | $584 better | $462 better |
+| 48 months | 44.8% | 44.1% | -$567 | -$560 | $906 better | $916 better |
+
+Nissan drives the change. The wrong prices made 2017-18 Nissans look far below their residuals, so `rr_model` had learned too low a willingness to return them. Prices barely moved.
 
 **Limits**
 

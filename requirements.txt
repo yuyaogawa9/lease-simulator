@@ -3,6 +3,6 @@ pandas==3.1.2
 scipy==1.17.1
 plotly==7.2.0
 streamlit==1.69.0
-uvpm @ git+https://github.com/yuyaogawa9/uvpm@9c7d546d35761493444c3cb4851b6e98eb37e98a
-rr_model @ git+https://github.com/yuyaogawa9/rr_model@fa37015e1ece4d79656aeba9e63aecddfc13329c
+uvpm @ git+https://github.com/yuyaogawa9/uvpm@3560cc46179e8520a90012a7508aec6de3fe5f13
+rr_model @ git+https://github.com/yuyaogawa9/rr_model@f19c7c3b43f72e6b4940dbbbc4e2f0ee98523714
 pytest==9.2.0
