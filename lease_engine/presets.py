@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 
 from lease_engine.deal import LEASE_END, LeaseInputs
-from lease_engine.return_rates import lease_end_rates
+from lease_engine.return_rates import typical_credit_score, with_model_rates
 from lease_engine.vehicles import load_vehicles
 
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
@@ -65,18 +65,17 @@ SOURCES = {
     "advance_rate": _placeholder("ABS debt as a share of securitized value."),
     "required_return": _placeholder("Annual return required on the part ABS does not fund."),
     "return_curve": _data(
-        "From rr_model, for a lease of this term written now and reaching maturity. It assumes "
-        "customers' behavior gradually returns to its 2017-2026 average. At 60 months: actual "
-        "rates for all makers in 2023-2026. See DECISIONS.md."),
+        "At 60 months, which rr_model does not cover: actual rates for all makers in 2023-2026. "
+        "At other terms: rr_model's rates for the starting deal."),
     "default_rate": _data(
-        "Lifetime rate of repossession for this term, before any early return or payoff, from "
-        "rr_model. At 60 months: the share of all leases with a known outcome."),
+        "Lifetime rate of repossession, before any early return or payoff. Starts at rr_model's "
+        "rate, or at 60 months the share of all leases with a known outcome."),
     "repo_haircut": _placeholder("Discount to market value on a repossessed car."),
     "repo_cost": _placeholder("Repossession and transport cost per car."),
     "deficiency_recovery": _placeholder("Share of the unpaid balance collected after sale."),
     "total_loss_rate": _data(
-        "Lifetime rate of 'other terminations' for this term, before any early return or payoff, "
-        "from rr_model. That group is not only insurance losses. At 60 months: the share of all "
+        "Lifetime rate of 'other terminations', which are not only insurance losses, before any "
+        "early return or payoff. Starts at rr_model's rate, or at 60 months the share of all "
         "leases with a known outcome."),
     "insurance_deductible": _placeholder("Deducted from the insurance payout."),
     "gap_recovery": _placeholder("Share of balance above the payout that is recovered."),
@@ -108,16 +107,6 @@ VEHICLE_SOURCES = {
         "The forecast starts here. It does not update if you edit the MSRP or residual."),
     "residual_subvention": _data(
         "Contract residual above base residual, from the medians for this model and term."),
-    "return_curve": _data(
-        "From rr_model, for this maker's leases of this term, written now and reaching maturity. "
-        "It assumes customers' behavior gradually returns to its 2017-2026 average. Electric "
-        "vehicles of all makers share one table. See DECISIONS.md."),
-    "default_rate": _data(
-        "Lifetime rate of repossession for this maker and term, before any early return or "
-        "payoff, from rr_model."),
-    "total_loss_rate": _data(
-        "Lifetime rate of 'other terminations' for this maker and term, before any early return "
-        "or payoff, from rr_model. That group is not only insurance losses."),
 }
 
 
@@ -142,20 +131,21 @@ def preset_inputs(term_months: int) -> LeaseInputs:
         default_volatility=0.35, used_value_default_correlation=-0.30,
         monthly_servicing_cost=12.0, auction_cost=400.0, disposition_fee=0.0,
     )
-    return replace(average, **lease_end_rates("ALL", term_months))
+    score = typical_credit_score(None, term_months)
+    return average if score is None else with_model_rates(average, None, score, average)
 
 
 def vehicle_inputs(vehicle: str, term_months: int) -> LeaseInputs:
-    """The starting deal for this term, with the vehicle's own values and its maker's rates."""
+    """The starting deal for this term, with the vehicle's own values and rr_model rates."""
     average = preset_inputs(term_months)
     typical = load_vehicles().loc[(vehicle, term_months)]
     msrp = float(typical["msrp"])
     subvention_pct = max(typical["contract_residual_pct"] - typical["base_residual_pct"], 0.0)
-    return replace(
+    deal = replace(
         average, msrp=msrp,
         selling_price=round(average.selling_price / average.msrp * msrp),
         base_residual_pct=float(typical["base_residual_pct"]),
         starting_market_value_pct=float(typical["market_value_pct"]),
         residual_subvention=float(subvention_pct * msrp),
-        **lease_end_rates(typical["group"], term_months),
     )
+    return with_model_rates(deal, vehicle, typical_credit_score(vehicle, term_months), deal)

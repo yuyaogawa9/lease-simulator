@@ -120,23 +120,32 @@ Values are % of MSRP for the average car. "Market value today" is what a car com
 
 ## Return, default and total-loss rates
 
-`data/return_rates.csv` is built by [rr_model](https://github.com/yuyaogawa9/rr_model), a competing-risk model of how leases end, from the master dataset of 2026-12-22. It has one row per maker group and term. Electric vehicles are their own group.
+[rr_model](https://github.com/yuyaogawa9/rr_model), a competing-risk model of how leases end, runs inside the app for each deal. The rates follow the term, vehicle, MSRP, residuals, net cap cost and average credit score. The simulator then applies the return curve to every scenario.
+
+**Method**
 
 - **What the rates mean.** The return rate is for leases that reach maturity, at each severity. Default and total-loss rates are lifetime rates before any early return or payoff, which is how the simulator uses them.
-- **They are for a lease written now.** `rr_model` tracks how willing customers are to return a car at the same severity and lets that drift back to its 2017-26 average. This was the most accurate choice in its backtest, but at 36 months and equal value it gives 23% for Toyota and 25% for Nissan, against 5% and 50% today. Edit the table in the sidebar to test today's behavior.
-- **"Average vehicle" uses all makers together,** weighted by recent leases. At 39 months these are mostly Nissans.
-- **Toyota at 24 months** has too few leases and uses all makers.
+- **Customers are a mix, not one average customer.** `data/customers.csv` splits recent leases of each model and term into 10 credit score bands, each with 3 levels of the share of MSRP financed. Defaults come mostly from low scores with a high share financed, so one average customer would understate them. "Average vehicle" uses the customers of every vehicle, weighted by leases.
+- **Average credit score** moves every customer's score by the same amount, within 300 to 900.
+- **Price.** The starting selling price is a placeholder, so customers keep the share of MSRP financed on recent leases. A change to the deal's net cap cost moves them all from there.
+- **Checked against real leases.** Over the 232 vehicle and term combinations, weighted by leases, the starting deals give 2.0% default, 1.0% total loss and 36.5% returned at equal value. Scoring real leases of the same vehicles gives 2.1%, 1.0% and 36.6%.
+
+**Limits**
+
+- **Behavior is assumed to go back to its 2017-26 average.** This was the most accurate choice in `rr_model`'s backtest, but for 36-month leases at equal value it gives about 23% for Toyota and 25% for Nissan, against 5% and 50% today. To test today's behavior, tick "Enter my own rates".
+- **Credit score effects are associations.** They come from who leased in the past, not from an experiment.
 - **60 months is not covered.** It keeps the earlier table below and the earlier default and total-loss rates.
-- **Long terms are weaker.** Few 48-month leases have finished, above all electric ones, where the default rate is 11%.
+- **Long terms are weaker.** Few 48-month leases have finished, above all electric ones, where some default rates are far above any seen so far.
+- **Cash vs. residual uses the sidebar deal's rates for both offers.** Who defaults does not change with the offer; the return rate still does, through severity.
 
 **Effect on the average starting deal, $2,000 incentive**
 
 | Term | Expected lender profit, before | After | Residual support vs. cash, before | After |
 |---|---|---|---|---|
-| 24 months | -$1,092 | -$1,120 | $643 better | $548 better |
-| 36 months | -$930 | -$943 | $602 better | $628 better |
-| 39 months | -$1,258 | -$1,217 | $475 better | $610 better |
-| 48 months | -$682 | -$798 | $719 better | $699 better |
+| 24 months | -$1,092 | -$1,116 | $643 better | $546 better |
+| 36 months | -$930 | -$920 | $602 better | $642 better |
+| 39 months | -$1,258 | -$1,207 | $475 better | $614 better |
+| 48 months | -$682 | -$768 | $719 better | $705 better |
 
 Other tables in this document were made with the earlier rates.
 
@@ -190,7 +199,7 @@ A table with more returns can show a smaller loss. When a car is worth more than
 
 Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-12-22, and priced by `uvpm`.
 
-- **What a vehicle changes:** MSRP, selling price, base residual, subvention, today's market value, and its maker's return, default and total-loss rates. Everything else stays at the average vehicle's starting value.
+- **What a vehicle changes:** MSRP, selling price, base residual, subvention, today's market value, and the `rr_model` rates. Everything else stays at the average vehicle's starting value.
 - **Residuals and MSRP** are medians for that model and term, on leases written since January 2025. Models need 100 leases of a term to be listed, so there are none at 60 months.
 - **Market value** is the `uvpm` value of that model at the end of the lease term, sold in August 2026, when the used-value forecast starts. It is not `uvpm`'s forecast for the future lease end: the simulator adds its own trend, season and uncertainty, and using both would count market moves twice.
 - **`uvpm`'s own ranges are not used.** They are too narrow beyond a year.
@@ -198,7 +207,6 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 
 **Limits**
 
-- **Return behavior is by maker and term, not by model.**
 - **The forecast width and car-to-car spread are the same for every vehicle.** Electric vehicles are probably riskier than shown.
 - **Electric vehicles:** past `uvpm` forecasts were 5 to 11 points too high beyond a year. The app shows a warning.
 - **The "Actual" line on the Risk chart is the whole market,** scaled to the vehicle's value today. It is not that model's own price history.
@@ -211,7 +219,7 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 
 ## Left out of version 1
 
-- **Would add first:** APR subvention, and a link to `termination_model`.
+- **Would add first:** APR subvention.
 - **Breaks the 1-1 match:** early payoffs and pull-aheads.
 - **Not modeled:** excess mileage and wear, sales-volume lift, taxes, ABS tranches and triggers.
 - **Not in the app:** multi-vehicle program grids, saved scenarios, live S3 data.

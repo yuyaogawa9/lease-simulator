@@ -1,26 +1,35 @@
+from dataclasses import replace
+
 import pytest
 
 from lease_engine.presets import RETURN_CURVE, preset_inputs, vehicle_inputs
-from lease_engine.return_rates import lease_end_rates
+from lease_engine.return_rates import typical_credit_score, with_model_rates
+from lease_engine.vehicles import load_vehicles
+
+TRUCK = "FORD F-150"
 
 
-@pytest.mark.parametrize("term", [24, 36, 39, 48])
-@pytest.mark.parametrize("group", ["ALL", "EV", "FORD", "GM", "NISSAN", "TOYOTA"])
-def test_return_rate_falls_as_the_car_is_worth_more(group, term):
-    severities, rates = zip(*lease_end_rates(group, term)["return_curve"])
-    assert severities == (-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3)
-    assert list(rates) == sorted(rates, reverse=True)
+@pytest.mark.parametrize("vehicle, term", [(None, 24), (None, 39), (TRUCK, 36), ("FORD MACH E", 48)])
+def test_return_rate_falls_as_the_car_is_worth_more(vehicle, term):
+    inputs = preset_inputs(term) if vehicle is None else vehicle_inputs(vehicle, term)
+    rates = [rate for _, rate in inputs.return_curve]
+    assert rates == sorted(rates, reverse=True)
+    assert 0 < inputs.default_rate < 0.5 and 0 < inputs.total_loss_rate < 0.5
 
 
-def test_group_with_too_few_leases_uses_all_makers():
-    assert lease_end_rates("TOYOTA", 24) == lease_end_rates("ALL", 24)
+def test_every_vehicle_has_customers():
+    assert all(typical_credit_score(vehicle, term) for vehicle, term in load_vehicles().index)
 
 
-def test_60_months_keeps_the_earlier_table():
-    assert lease_end_rates("ALL", 60) == {}
+def test_60_months_keeps_the_earlier_rates():
+    assert typical_credit_score(None, 60) is None
     assert preset_inputs(60).return_curve == RETURN_CURVE
 
 
-def test_vehicle_uses_its_makers_rates():
-    assert vehicle_inputs("FORD F-150", 36).return_curve == lease_end_rates("FORD", 36)["return_curve"]
-    assert vehicle_inputs("FORD MACH E", 36).return_curve == lease_end_rates("EV", 36)["return_curve"]
+def test_defaults_rise_with_lower_scores_and_higher_prices():
+    deal = vehicle_inputs(TRUCK, 36)
+    score = typical_credit_score(TRUCK, 36)
+    assert with_model_rates(deal, TRUCK, score, deal) == deal
+    assert with_model_rates(deal, TRUCK, score - 60, deal).default_rate > deal.default_rate * 1.3
+    dearer = replace(deal, selling_price=deal.selling_price * 1.1)
+    assert with_model_rates(dearer, TRUCK, score, deal).default_rate > deal.default_rate

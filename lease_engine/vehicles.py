@@ -35,7 +35,6 @@ def load_vehicles() -> pd.DataFrame:
     table["market_value_pct"] = model.predict(leases)["retention"].round(3)
     has_sales = leases["make_model"].isin(model.known_models.categories)
     table["warning"] = np.select([leases["group"] == "EV", ~has_sales], ["ev", "no_sales"], "")
-    table["group"] = leases["group"]
     table["vehicle"] = leases["make_model"].str.replace("^LINC ", "LINCOLN ", regex=True)
     return table.set_index(["vehicle", "term"])
 

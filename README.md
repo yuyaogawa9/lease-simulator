@@ -10,7 +10,7 @@ A Streamlit app for auto lease pricing and residual value risk teams. Enter a le
 
 ## Setup
 
-Requires Python 3.11 or later. Run from this folder:
+Requires Python 3.11 or later, and access to the private [rr_model](https://github.com/yuyaogawa9/rr_model) repo on GitHub. Run from this folder:
 
 ```bash
 python3.11 -m venv .venv
@@ -23,8 +23,8 @@ The app opens at http://localhost:8501.
 ## Using it
 
 1. Choose a lease term. This loads starting values for that term and **resets anything you have entered**.
-2. Choose a vehicle, or keep the average. This loads that model's MSRP, residuals and market value, and also **resets anything you have entered**.
-3. Edit the sidebar. All three screens use the same entries.
+2. Choose a vehicle, or keep the average. This loads that model's MSRP, residuals, market value and customers, and also **resets anything you have entered**.
+3. Edit the sidebar. All three screens use the same entries. Return, default and total-loss rates update with the deal and the average credit score, unless you tick **Enter my own rates**.
 4. On **Cash vs. residual**, enter the incentive as a cash amount. It replaces the sidebar's rebate and subvention on that screen only, and the matching residual support is calculated for you.
 
 ## Reading the results
@@ -61,11 +61,7 @@ The residuals, used-value forecast and return table come from the lease ABS mast
 .venv/bin/python -m scripts.build_vehicles
 ```
 
-The return, default and total-loss rates come from [rr_model](https://github.com/yuyaogawa9/rr_model). To update them, install it in a separate environment and run this from here:
-
-```bash
-python -m rr_model.training table --out data/return_rates.csv
-```
+Vehicle values and return, default and total-loss rates come from the trained models in [uvpm](https://github.com/yuyaogawa9/uvpm) and [rr_model](https://github.com/yuyaogawa9/rr_model). To use a newer model, change its commit in `requirements.txt` and install again.
 
 Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESIDUAL_PCT`, `STARTING_MARKET_VALUE_PCT` and `VEHICLE_VOLATILITY` in `lease_engine/presets.py`. `build_forecast` also updates the files in `data/`, so copy its values at the same time.
 

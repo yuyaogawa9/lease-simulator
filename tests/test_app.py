@@ -108,3 +108,21 @@ def test_picking_a_vehicle_loads_its_values_and_changing_term_works():
 def test_electric_vehicle_shows_a_warning():
     app = pick_vehicle("FORD MACH E")
     assert "Electric vehicle" in app.sidebar.warning[0].value
+
+
+def test_rates_follow_the_credit_score():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    before = app.session_state["inputs"].default_rate
+    score = app.number_input(key="credit_score_36")
+    score.set_value(score.value - 60).run()
+    assert not app.exception and not app.error
+    assert app.session_state["inputs"].default_rate > before
+
+
+def test_own_rates_stay_when_the_deal_changes():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    app.checkbox(key="own_rates_36").check().run()
+    app.number_input(key="default_rate_36").set_value(5.0)
+    app.number_input(key="msrp_36").set_value(45_000.0).run()
+    assert not app.exception and not app.error
+    assert app.session_state["inputs"].default_rate == pytest.approx(0.05)

@@ -4,4 +4,5 @@ scipy==1.17.1
 plotly==7.2.0
 streamlit==1.69.0
 uvpm @ git+https://github.com/yuyaogawa9/uvpm@9c7d546d35761493444c3cb4851b6e98eb37e98a
+rr_model @ git+https://github.com/yuyaogawa9/rr_model@fa37015e1ece4d79656aeba9e63aecddfc13329c
 pytest==9.2.0

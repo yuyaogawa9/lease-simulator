@@ -6,6 +6,7 @@ from lease_engine.deal import LEASE_END, UPFRONT, LeaseInputs
 from lease_engine.presets import (
     CONTRACT_RESIDUAL_PCT, SOURCES, VEHICLE_SOURCES, Source, preset_inputs, vehicle_inputs,
 )
+from lease_engine.return_rates import CREDIT_SCORE_RANGE, typical_credit_score, with_model_rates
 from lease_engine.vehicles import load_vehicles, vehicle_names
 
 AVERAGE_VEHICLE = "Average vehicle"
@@ -43,11 +44,9 @@ GROUPS = {
         ("required_return", "Required return on lender capital (%)", PERCENT, 0.5),
     ],
     "Credit and insurance": [
-        ("default_rate", "Lifetime default rate (%)", PERCENT, 0.25),
         ("repo_haircut", "Repo sale discount (%)", PERCENT, 1.0),
         ("repo_cost", "Repo cost ($)", DOLLAR, 50.0),
         ("deficiency_recovery", "Deficiency recovered (%)", PERCENT, 5.0),
-        ("total_loss_rate", "Lifetime total-loss rate (%)", PERCENT, 0.25),
         ("insurance_deductible", "Insurance deductible ($)", DOLLAR, 100.0),
         ("gap_recovery", "Gap recovered (%)", PERCENT, 5.0),
         ("first_day_depreciation", "First-day depreciation (%)", PERCENT, 1.0),
@@ -64,6 +63,12 @@ GROUPS = {
         ("disposition_fee", "Disposition fee ($)", DOLLAR, 50.0),
     ],
 }
+
+RATES = [
+    ("default_rate", "Lifetime default rate (%)", PERCENT, 0.25),
+    ("total_loss_rate", "Lifetime total-loss rate (%)", PERCENT, 0.25),
+]
+SEVERITY_COLUMN, RATE_COLUMN = "Market vs. contract (%)", "Return rate (%)"
 
 
 def read_inputs() -> LeaseInputs:
@@ -96,13 +101,65 @@ def read_inputs() -> LeaseInputs:
                         name, label, kind, step, preset, sources[name], key)
                 if group == "Incentives":
                     entries["support_settlement"] = _settlement_entry(preset, key)
-        with st.expander("Return behavior"):
-            entries["return_curve"] = _return_curve_entry(preset, sources["return_curve"], key)
+        with st.expander("Returns, defaults and total losses", expanded=True):
+            return _with_rates(entries, preset, None if vehicle == AVERAGE_VEHICLE else vehicle, key)
+
+
+def _with_rates(
+    entries: dict[str, object], preset: LeaseInputs, vehicle: str | None, key: str,
+) -> LeaseInputs:
+    """The deal with rates from rr_model, or from the user."""
+    typical_score = typical_credit_score(vehicle, preset.term_months)
+    is_modeled = typical_score is not None
+    if is_modeled:
+        credit_score = st.number_input(
+            "Average credit score", *CREDIT_SCORE_RANGE, value=float(typical_score), step=10.0,
+            format="%.0f", key=f"credit_score_{key}",
+            help="Average across the program. Individual scores are spread around it as on recent "
+                 "leases of this vehicle and term.")
+        is_modeled = not st.checkbox(
+            "Enter my own rates", key=f"own_rates_{key}",
+            help="Off: rr_model updates the rates below whenever the deal changes. On: they stay "
+                 "as you enter them.")
+    rates = {name: getattr(preset, name) for name, *_ in RATES} | {"return_curve": preset.return_curve}
+    if not is_modeled:
+        for name, label, kind, step in RATES:
+            rates[name] = _number_entry(name, label, kind, step, preset, SOURCES[name], key)
+        rates["return_curve"] = _return_curve_entry(preset, key)
+    inputs = _validated(entries | rates)
+    if is_modeled:
+        inputs = with_model_rates(inputs, vehicle, credit_score, preset)
+        _show_rates(inputs)
+    return inputs
+
+
+def _validated(entries: dict[str, object]) -> LeaseInputs:
     try:
         return LeaseInputs(**entries)
     except ValueError as error:
         st.error(f"Check the sidebar entries. {error}".replace("$", "\\$"))
         st.stop()
+
+
+def _show_rates(inputs: LeaseInputs) -> None:
+    st.markdown(f"Lifetime default rate: **{inputs.default_rate:.2%}**  \n"
+                f"Lifetime total-loss rate: **{inputs.total_loss_rate:.2%}**")
+    table = pd.DataFrame(inputs.return_curve, columns=[SEVERITY_COLUMN, RATE_COLUMN]) * 100
+    st.dataframe(table, hide_index=True, column_config=_rate_columns())
+    st.caption("From rr_model, for a lease of this deal written now. It assumes customers' behavior "
+               "gradually returns to its 2017-2026 average. See DECISIONS.md.")
+
+
+def _rate_columns() -> dict:
+    """Short labels so both columns fit in the sidebar."""
+    return {
+        SEVERITY_COLUMN: st.column_config.NumberColumn(
+            "Severity", width=80, format="%.1f%%",
+            help="Market value compared with contract residual at lease end."),
+        RATE_COLUMN: st.column_config.NumberColumn(
+            "Returned", width=80, format="%.1f%%",
+            help="Share of customers who return the car."),
+    }
 
 
 def _label(source: Source, label: str) -> str:
@@ -127,22 +184,11 @@ def _settlement_entry(preset: LeaseInputs, key: str) -> str:
         key=f"support_settlement_{key}")
 
 
-def _return_curve_entry(
-    preset: LeaseInputs, source: Source, key: str,
-) -> tuple[tuple[float, float], ...]:
-    severity_column, rate_column = "Market vs. contract (%)", "Return rate (%)"
-    st.caption(source.note)
-    table = pd.DataFrame(preset.return_curve, columns=[severity_column, rate_column]) * 100
+def _return_curve_entry(preset: LeaseInputs, key: str) -> tuple[tuple[float, float], ...]:
+    st.caption(SOURCES["return_curve"].note)
+    table = pd.DataFrame(preset.return_curve, columns=[SEVERITY_COLUMN, RATE_COLUMN]) * 100
     edited = st.data_editor(
-        table.round(1), num_rows="dynamic", hide_index=True,
-        column_config={  # short labels so both columns fit in the sidebar
-            severity_column: st.column_config.NumberColumn(
-                "Severity", width=80, format="%.1f%%",
-                help="Market value compared with contract residual at lease end."),
-            rate_column: st.column_config.NumberColumn(
-                "Returned", width=80, format="%.1f%%",
-                help="Share of customers who return the car."),
-        },
+        table.round(1), num_rows="dynamic", hide_index=True, column_config=_rate_columns(),
         key=f"return_curve_{key}")
-    complete_rows = edited.dropna().sort_values(severity_column) / 100
+    complete_rows = edited.dropna().sort_values(SEVERITY_COLUMN) / 100
     return tuple(complete_rows.itertuples(index=False, name=None))
