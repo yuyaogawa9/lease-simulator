@@ -74,6 +74,7 @@ Copy the printed values into `RETURN_CURVE`, `CONTRACT_RESIDUAL_PCT`, `BASE_RESI
 | `lease_engine/scenarios.py` | Random scenarios and return rates |
 | `lease_engine/forecast.py` | Used-value history and forecast |
 | `lease_engine/profit.py` | Cash flows, profit views, risk measures |
+| `lease_engine/residual_loss.py` | Residual loss when leases end in any month, and the stress test |
 | `lease_engine/compare.py` | Cash vs. residual, crossover, break-evens |
 | `lease_engine/presets.py` | Starting values and the source of each one |
 | `ui/` | Sidebar, charts, formatting, cached engine calls |

@@ -165,3 +165,13 @@ def mix_line(curve: pd.DataFrame) -> go.Figure:
     figure = _style(figure, "Expected vs. bad case for each mix",
                     "Expected combined profit (right is better)", "Worst 5% average (up is better)")
     return figure.update_xaxes(tickformat=MONEY_FORMAT).update_yaxes(tickformat=MONEY_FORMAT)
+
+
+def endings_by_month(returned: np.ndarray, bought: np.ndarray) -> go.Figure:
+    figure = go.Figure()
+    for name, share, color in [("Returned", returned, RED), ("Bought out", bought, BLUE)]:
+        figure.add_bar(name=name, x=np.arange(1, len(share) + 1), y=share, marker_color=color,
+                       hovertemplate="Month %{x}: %{y:.1%}<extra>" + name + "</extra>")
+    figure = _style(figure, "When leases end", "Month of lease", "Share of leases signed")
+    figure.update_layout(barmode="stack", bargap=0.1)
+    return figure.update_yaxes(tickformat=".0%")

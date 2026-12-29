@@ -196,6 +196,26 @@ These figures are from before gains were capped and the season was added. The ta
 
 A table with more returns can show a smaller loss. When a car is worth more than its contract residual, the lender keeps the gain (up to the cap) if it is returned, but not if it is bought.
 
+## Residual loss by month
+
+`lease_engine/residual_loss.py`, shown at the bottom of the Risk screen. It covers the residual result only; lender profit and Cash vs. residual still settle every return and buyout at maturity.
+
+- **Method.** Each of the 10,000 used-value paths, with 21 points of car-to-car variation, runs through `rr_model`'s monthly chances of a return, buyout, default or total loss. Chances are computed once per deal at 23 severities for every month, then interpolated.
+- **Early returns are measured against the contract residual,** because the customer is assumed to pay the remaining payments. Gains have the same 30% cap as elsewhere.
+- **Leases still open at maturity are settled then.** Some really end up to six months later.
+- **The average vehicle uses 200 sampled customers,** weighted by leases.
+
+| 36 months, no incentive, dollars per lease signed | Expected, all at maturity | By month | Worst 5% average, all at maturity | By month |
+|---|---|---|---|---|
+| Average vehicle | -$1,843 | -$1,347 | -$6,132 | -$4,893 |
+| Ford F-150 | -$4,420 | -$3,932 | -$12,857 | -$11,650 |
+| Toyota Camry | -$1,697 | -$1,310 | -$5,643 | -$4,571 |
+| Nissan Rogue AWD | -$2,561 | -$1,720 | -$6,964 | -$5,416 |
+
+Losses are smaller by month because many customers buy the car early, and those cars never reach a residual loss.
+
+**Stress test.** Used values fall evenly to 10%, 20% or 30% below the forecast over 12 months and stay there. It is a what-if with no probability attached. For the average 36-month vehicle, a 20% fall raises the loss from $988 to $4,874 per lease and returns from 52% to 84%. In the simulation, 3% of paths end that low.
+
 ## Vehicles
 
 Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-12-22, and priced by `uvpm`.
