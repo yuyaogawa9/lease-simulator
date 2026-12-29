@@ -28,7 +28,7 @@ def test_vehicle_changes_only_its_own_starting_values():
     changed = {name for name in vars(average) if getattr(average, name) != getattr(truck, name)}
     assert changed == {"msrp", "selling_price", "base_residual_pct", "starting_market_value_pct",
                        "residual_subvention", "return_curve", "default_rate", "total_loss_rate",
-                       "value_path", "value_by_age"}
+                       "value_path", "value_by_age", "market_groups"}
     typical = load_vehicles().loc[("FORD F-150", 36)]
     assert truck.contract_residual / truck.msrp == pytest.approx(typical["contract_residual_pct"])
 

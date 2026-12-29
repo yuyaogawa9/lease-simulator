@@ -100,7 +100,8 @@ def read_inputs() -> LeaseInputs:
                 st.warning(VEHICLE_WARNINGS[warning])
         st.session_state["vehicle"] = None if vehicle == AVERAGE_VEHICLE else vehicle
         entries: dict[str, object] = {
-            "term_months": term, "value_path": preset.value_path, "value_by_age": preset.value_by_age}
+            "term_months": term, "value_path": preset.value_path, "value_by_age": preset.value_by_age,
+            "market_groups": preset.market_groups}
         for group, input_rows in GROUPS.items():
             with st.expander(group, expanded=group in ("Deal", "Residual", "Incentives")):
                 for name, label, kind, step in input_rows:

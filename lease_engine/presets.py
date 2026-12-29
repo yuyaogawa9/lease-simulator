@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from lease_engine.deal import LEASE_END, LeaseInputs
 from lease_engine.return_rates import typical_credit_score, with_model_rates
 from lease_engine.vehicles import (
-    average_market_value_pct, load_vehicles, value_by_age, value_by_month,
+    average_market_value_pct, load_vehicles, market_groups, value_by_age, value_by_month,
 )
 
 # From scripts/build_residuals.py, using the master dataset of 2026-10-11.
@@ -86,7 +86,8 @@ SOURCES = {
         "Drop from selling price once the car is used. Affects car values in the first 11 months; "
         "from month 12 they come from uvpm (at 60 months, it affects the whole term)."),
     "forecast_width": _data(
-        "100% uses the range simulated from 2017-2026 auction prices. Higher widens it, lower "
+        "100% uses the range simulated from past auction prices: each maker's own since October "
+        "2018, or at 60 months all makers' since 2017. Higher widens it, lower "
         "narrows it, 0% removes it. That history covers only about three separate 36-month "
         "periods; see DECISIONS.md."),
     "vehicle_volatility": _data(
@@ -102,6 +103,9 @@ SOURCES = {
         "Not in the sidebar. uvpm's forecast for the vehicle; at 60 months, the season alone."),
     "value_by_age": _data(
         "Not in the sidebar. uvpm's value of the car from month 12 of the lease; none at 60 months."),
+    "market_groups": _data(
+        "Not in the sidebar. The makers whose uvpm price index drives the scenarios; none at 60 "
+        "months."),
 }
 
 # Notes that differ once a vehicle is picked
@@ -152,6 +156,7 @@ def _model_values(vehicle: str | None, term_months: int) -> dict:
     return {
         "value_path": tuple(value_by_month(vehicle, term_months).tail(term_months + 1)),
         "value_by_age": value_by_age(vehicle, term_months),
+        "market_groups": market_groups(vehicle, term_months),
     }
 
 

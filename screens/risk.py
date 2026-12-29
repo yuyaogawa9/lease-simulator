@@ -40,7 +40,14 @@ else:
         path = ("Past values are the maker's auction price level, applied to this vehicle. The "
                 "forecast gradually returns to the maker's average level and follows the yearly "
                 "price cycle. ")
-    path += "The width of the range is the same for every vehicle. "
+    if vehicle is None:
+        path += "The range replays each maker's own past price moves, weighted by leases. "
+    elif load_vehicles().loc[(vehicle, inputs.term_months), "warning"] == "ev":
+        path += ("The range replays the average maker's past price moves, without a return to "
+                 "average: electric vehicle prices have mostly fallen, so they say little about "
+                 "risk. ")
+    else:
+        path += "The range replays the maker's own past price moves. "
 st.markdown(
     f"The average car is worth less than its contract residual at lease end in "
     f"**{is_below.mean():.0%} of simulations**. The forecast starts from {start}.")
@@ -62,7 +69,8 @@ right.plotly_chart(
     charts.market_value_histogram(market_value / inputs.msrp, contract_residual_pct),
     width="stretch")
 st.caption("Both charts show the average car. Individual cars vary around it, and the profit "
-           f"figures include that. {path}The simulation can only repeat kinds of moves seen since 2017.")
+           f"figures include that. {path}The simulation can only repeat kinds of moves seen since "
+           f"{'2017' if inputs.market_groups is None else 'October 2018'}.")
 
 st.subheader("Lender profit")
 st.markdown(

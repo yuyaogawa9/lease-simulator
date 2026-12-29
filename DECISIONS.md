@@ -69,7 +69,7 @@ Built by `scripts/build_residuals.py` from the lease ABS master dataset of 2026-
 
 ## Used-value forecast
 
-Built by `scripts/build_forecast.py` from the lease ABS master dataset of 2026-10-11, for the same makers as the return table. Its simulated range is used for every lease. Its starting values and flat line are now used only at 60 months; at other terms both come from `uvpm` (see "Vehicles"). The saved history and percentiles are in `data/`; they contain no lease records.
+Built by `scripts/build_forecast.py` from the lease ABS master dataset of 2026-10-11, for the same makers as the return table. It is now used only at 60 months; at other terms the starting value, forecast line and range all come from `uvpm` (see "Vehicles"). The saved history and percentiles are in `data/`; they contain no lease records.
 
 | Term | Market value today | Middle outcome | 90% range | Contract residual | Chance below contract |
 |---|---|---|---|---|---|
@@ -206,7 +206,28 @@ Built by `scripts/build_vehicles.py` from the lease ABS master dataset of 2026-1
 - **The forecast line follows the maker.** It is `uvpm`'s path for that vehicle: the maker's price level closes 5% of the gap to its own average each month, plus the season. Over 36 months from August 2026 this is about +3% for Toyota, +1% for Ford, -2% for GM and Nissan. Electric vehicles are one group and stay level, because they have no full market cycle yet. The trend in the sidebar is added on top.
 - **This beat a flat line in a backtest.** From 13 to 17 starting months per maker since August 2020, the middle line missed the maker's actual price level by 7% on average after 36 months, against 14% for a flat line. The periods overlap and the index was estimated once on all the data, so treat this as support, not proof.
 - **The history line is the maker's price index,** applied to the vehicle. It starts when the maker has enough sales: 2017 for Ford and GM, 2018 for Toyota and Nissan, 2020 for electric vehicles. Nissan's prices before October 2018 are about a third of normal in the filings and are left out. Months with few sales, mostly Toyota and electric vehicles in 2021-23, are noisy.
-- **The range has the same width for every vehicle,** from the market-wide simulation. Ranges built from each maker's own price moves were tested and were no better overall: over 36 months they held 79% of outcomes in the 90% range, the same as the shared one, and only 17% for electric vehicles, against 67%.
+- **The range comes from `uvpm`'s market index, as month-by-month paths.** A surprise is the part of each month's index not explained by the month before, when gaps to the average close by 2% a month. The simulation joins randomly chosen 12-month stretches of past surprises since October 2018, lets each one fade by 2% a month and applies them on `uvpm`'s logit scale. Every maker uses the same stretches, so they move together. "Average vehicle" weights the makers by leases.
+- **Each maker replays its own surprises, except electric vehicles.** Backtest on the index, 36 months ahead, target 90%, for every starting month with 30 months of history (from late 2019 for Ford and GM to mid-2022 for electric). The score is the width plus a penalty for misses; lower is better:
+
+  | Range | Four makers: inside | Score | Electric: inside | Score |
+  |---|---|---|---|---|
+  | Shared, no return to average (before) | 78% | 1.91 | 88% | 1.45 |
+  | Own, 5% return | 78% | 1.67 | 6% | 5.16 |
+  | Own, 2% return (used for the four makers) | 78% | 1.77 | 12% | 5.55 |
+  | Shared, 5% return | 78% | 1.68 | 69% | 1.45 |
+
+  Electric vehicles therefore use the average maker's surprises with no return to average, close to the first row.
+- **The return to average is what narrows the range, and the backtest cannot check the downside.** Every miss for the four makers was above the range, from the 2021 boom. No starting month was followed by a slump deeper than the range. For the average 36-month vehicle with a $2,000 rebate:
+
+  | Gap closed each month | Middle 90% (% of MSRP) | Expected lender profit | Worst 5% average |
+  |---|---|---|---|
+  | Before this change | 45% to 82% | -$889 | -$4,027 |
+  | 5%, as in `uvpm` | 50% to 73% | -$563 | -$1,966 |
+  | 3% | 48% to 75% | -$650 | -$2,689 |
+  | 2% (used) | 47% to 76% | -$730 | -$3,296 |
+  | 0% | 42% to 82% | -$1,028 | -$5,267 |
+
+  2% is a judgment (`SHOCK_PERSISTENCE` in `lease_engine/forecast.py`): 5% scored slightly better, but made slumps look too mild for a risk tool. The middle of the forecast still follows `uvpm`'s 5%. Raise the forecast width to test a harsher case.
 - **`uvpm`'s own ranges are not used.** They are too narrow beyond a year.
 - **"Average vehicle" is the average of all vehicles,** weighted by recent leases, for today's value, history and forecast. It is close to the separate auction estimate in "Used-value forecast": 58.5%, 57.4%, 54.8% and 53.1% of MSRP at 24, 36, 39 and 48 months, against 61.3%, 56.8%, 55.6% and 50.6%.
 - **The average 24-month car is worth less than its base residual** (58.5% against 59.5%). Recent 24-month leases are heavy in F-150s and Equinox EVs, which hold value poorly. This makes the 24-month deal look worse than before.
