@@ -2,29 +2,38 @@
 from dataclasses import dataclass, replace
 
 import numpy as np
+from scipy.special import ndtri
+from scipy.stats import rankdata
 
 from lease_engine.deal import LeaseInputs
+from lease_engine.forecast import SCENARIO_COUNT, SEED, market_paths
 
-SCENARIO_COUNT = 10_000
-SEED = 7
 USED_VALUE_CHANGES = np.linspace(-0.50, 0.50, 41)
 
 
 @dataclass(frozen=True)
 class Scenarios:
-    """Standard normal shocks that hit every lease in the program at once."""
+    """Shocks that hit every lease in the program at once.
+
+    With market_paths, used_value_z is only the rank of each path at lease end, as a normal score.
+    """
     used_value_z: np.ndarray
     default_z: np.ndarray
+    market_paths: np.ndarray | None = None  # shape (months 0..term, scenarios)
 
 
-def draw_scenarios(inputs: LeaseInputs, count: int = SCENARIO_COUNT) -> Scenarios:
+def draw_scenarios(inputs: LeaseInputs) -> Scenarios:
     """The fixed seed lets two offers be compared under identical market conditions."""
     generator = np.random.default_rng(SEED)
     correlation = inputs.used_value_default_correlation
-    used_value_z = generator.standard_normal(count)
-    independent_z = generator.standard_normal(count)
+    used_value_z = generator.standard_normal(SCENARIO_COUNT)
+    independent_z = generator.standard_normal(SCENARIO_COUNT)
+    paths = None
+    if inputs.market_groups is not None:
+        paths = market_paths(inputs)
+        used_value_z = ndtri((rankdata(paths[-1]) - 0.5) / SCENARIO_COUNT)
     default_z = correlation * used_value_z + np.sqrt(1 - correlation**2) * independent_z
-    return Scenarios(used_value_z, default_z)
+    return Scenarios(used_value_z, default_z, paths)
 
 
 def at_used_value_change(inputs: LeaseInputs, change: float) -> tuple[LeaseInputs, Scenarios]:

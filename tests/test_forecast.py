@@ -5,8 +5,10 @@ import pandas as pd
 import pytest
 
 from lease_engine.forecast import (
-    load_history, market_value_range, seasonal_factor, simulated_changes,
+    SCENARIO_COUNT, _month_number, load_history, market_paths, market_value_range, seasonal_factor,
+    simulated_changes, uvpm_model,
 )
+from lease_engine.presets import preset_inputs, vehicle_inputs
 from lease_engine.profit import lease_end_market_value
 from lease_engine.scenarios import draw_scenarios
 
@@ -67,3 +69,50 @@ def test_profit_scenarios_follow_the_displayed_forecast(example):
     market_value = lease_end_market_value(inputs, draw_scenarios(inputs))
     displayed = market_value_range(inputs, PERCENTILES).iloc[-1]
     assert np.quantile(market_value, PERCENTILES) == pytest.approx(displayed.to_numpy(), rel=0.02)
+
+
+def test_paths_start_only_after_the_months_uvpm_has_seen():
+    paths = market_paths(preset_inputs(36))
+    assert paths.shape == (37, SCENARIO_COUNT)
+    known_months = uvpm_model().last_month - _month_number(load_history().index[-1])
+    assert (paths[:known_months + 1] == 0).all()
+    assert paths[known_months + 1].std() > 0
+
+
+def test_paths_can_fall_and_then_recover():
+    paths = market_paths(vehicle_inputs("FORD F-150", 36))
+    fell_then_recovered = (paths[14] < np.quantile(paths[14], 0.1)) & (paths[36] > np.median(paths[36]))
+    assert fell_then_recovered.any()
+
+
+def test_paths_are_centered_on_uvpms_forecast():
+    for vehicle in ["FORD F-150", "TOYOTA CAMRY", "FORD MACH E"]:
+        assert abs(np.median(market_paths(vehicle_inputs(vehicle, 36))[-1])) < 0.06
+
+
+def test_makers_have_their_own_range_and_move_together():
+    ford, nissan = (market_paths(vehicle_inputs(v, 36))[-1] for v in ["FORD F-150", "NISSAN ROGUE AWD"])
+    assert ford.std() > 1.1 * nissan.std()
+    assert np.corrcoef(ford, nissan)[0, 1] > 0.3
+
+
+def test_electric_vehicles_have_the_widest_range():
+    ev, ford = (market_paths(vehicle_inputs(v, 36))[-1] for v in ["FORD MACH E", "FORD F-150"])
+    assert ev.std() > ford.std()
+
+
+def test_profit_scenarios_follow_the_displayed_forecast_on_paths():
+    inputs = replace(vehicle_inputs("FORD F-150", 36), market_trend=0.02)
+    market_value = lease_end_market_value(inputs, draw_scenarios(inputs))
+    displayed = market_value_range(inputs, PERCENTILES).iloc[-1]
+    assert np.quantile(market_value, PERCENTILES) == pytest.approx(displayed.to_numpy())
+
+
+def test_defaults_rise_when_paths_end_low():
+    draws = draw_scenarios(preset_inputs(36))
+    assert np.corrcoef(draws.used_value_z, draws.default_z)[0, 1] == pytest.approx(-0.30, abs=0.03)
+    assert np.corrcoef(draws.market_paths[-1], draws.default_z)[0, 1] < -0.2
+
+
+def test_60_months_keeps_the_saved_simulation():
+    assert draw_scenarios(preset_inputs(60)).market_paths is None

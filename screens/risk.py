@@ -4,6 +4,7 @@ import streamlit as st
 
 from lease_engine.forecast import load_history
 from lease_engine.profit import MAX_RETURN_GAIN, worst_5pct_average
+from lease_engine.residual_loss import STRESS_MONTHS
 from lease_engine.vehicles import load_vehicles, value_by_month
 from ui import cached, charts
 from ui.formatting import markdown_money, money
@@ -40,7 +41,14 @@ else:
         path = ("Past values are the maker's auction price level, applied to this vehicle. The "
                 "forecast gradually returns to the maker's average level and follows the yearly "
                 "price cycle. ")
-    path += "The width of the range is the same for every vehicle. "
+    if vehicle is None:
+        path += "The range replays each maker's own past price moves, weighted by leases. "
+    elif load_vehicles().loc[(vehicle, inputs.term_months), "warning"] == "ev":
+        path += ("The range replays the average maker's past price moves, without a return to "
+                 "average: electric vehicle prices have mostly fallen, so they say little about "
+                 "risk. ")
+    else:
+        path += "The range replays the maker's own past price moves. "
 st.markdown(
     f"The average car is worth less than its contract residual at lease end in "
     f"**{is_below.mean():.0%} of simulations**. The forecast starts from {start}.")
@@ -62,7 +70,8 @@ right.plotly_chart(
     charts.market_value_histogram(market_value / inputs.msrp, contract_residual_pct),
     width="stretch")
 st.caption("Both charts show the average car. Individual cars vary around it, and the profit "
-           f"figures include that. {path}The simulation can only repeat kinds of moves seen since 2017.")
+           f"figures include that. {path}The simulation can only repeat kinds of moves seen since "
+           f"{'2017' if inputs.market_groups is None else 'October 2018'}.")
 
 st.subheader("Lender profit")
 st.markdown(
@@ -108,3 +117,36 @@ st.dataframe(
             "Gain or loss per returned car ($)", format="%,.0f"),
         "result_per_lease": st.column_config.NumberColumn("Gain or loss per lease ($)", format="%,.0f"),
     })
+
+st.subheader("Residual loss by month")
+if st.session_state["rate_model_inputs"] is None:
+    st.caption("Not available at 60 months or with your own rates: it needs rr_model's monthly chances.")
+else:
+    monthly = cached.monthly_residual(inputs, *st.session_state["rate_model_inputs"])
+    st.caption("The sections above settle every return and buyout at maturity. This one lets rr_model "
+               "end leases in any month of each scenario, so cars bought out early never reach a "
+               "residual loss. Before any OEM support, per lease signed, not discounted. Negative is "
+               "a loss. A customer who returns early is assumed to pay the remaining payments.")
+    columns = st.columns(4)
+    columns[0].metric("Expected residual result", money(monthly.residual_result.mean()))
+    columns[1].metric("Worst 5% average", money(worst_5pct_average(monthly.residual_result)))
+    columns[2].metric("Returned", f"{monthly.returned.sum():.0%}",
+                      help=f"{monthly.returned[:-1].sum():.0%} before maturity.")
+    columns[3].metric("Bought out", f"{monthly.bought.sum():.0%}",
+                      help=f"{monthly.bought[:-1].sum():.0%} before maturity.")
+    left, right = st.columns(2)
+    left.plotly_chart(charts.endings_by_month(monthly.returned, monthly.bought), width="stretch")
+    stress = cached.stress_table(inputs, *st.session_state["rate_model_inputs"])
+    right.markdown("**Stress test: used values fall below the forecast**")
+    right.dataframe(
+        stress.assign(drop=stress["drop"] * 100, returned=stress["returned"] * 100),
+        hide_index=True, width="stretch",
+        column_config={
+            "drop": st.column_config.NumberColumn("Fall", format="%.0f%%"),
+            "returned": st.column_config.NumberColumn("Returned", format="%.0f%%"),
+            "result_per_returned_car": st.column_config.NumberColumn(
+                "Per returned car ($)", format="%,.0f"),
+            "result_per_lease": st.column_config.NumberColumn("Per lease ($)", format="%,.0f"),
+        })
+    right.caption(f"The fall builds evenly over the first {STRESS_MONTHS} months and does not recover. "
+                  "It is a what-if with no probability attached.")

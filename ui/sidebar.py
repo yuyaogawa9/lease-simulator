@@ -7,7 +7,7 @@ from lease_engine.presets import (
     CONTRACT_RESIDUAL_PCT, SOURCES, VEHICLE_SOURCES, Source, preset_inputs, vehicle_inputs,
 )
 from lease_engine.return_rates import (
-    CREDIT_SCORE_RANGE, MAX_DEFAULT_RATE, typical_credit_score, with_model_rates,
+    CREDIT_SCORE_RANGE, MAX_DEFAULT_RATE, price_shift, typical_credit_score, with_model_rates,
 )
 from lease_engine.vehicles import load_vehicles, vehicle_names
 
@@ -100,7 +100,8 @@ def read_inputs() -> LeaseInputs:
                 st.warning(VEHICLE_WARNINGS[warning])
         st.session_state["vehicle"] = None if vehicle == AVERAGE_VEHICLE else vehicle
         entries: dict[str, object] = {
-            "term_months": term, "value_path": preset.value_path, "value_by_age": preset.value_by_age}
+            "term_months": term, "value_path": preset.value_path, "value_by_age": preset.value_by_age,
+            "market_groups": preset.market_groups}
         for group, input_rows in GROUPS.items():
             with st.expander(group, expanded=group in ("Deal", "Residual", "Incentives")):
                 for name, label, kind, step in input_rows:
@@ -135,8 +136,11 @@ def _with_rates(
         rates["return_curve"] = _return_curve_entry(preset, key)
     inputs = _validated(entries | rates)
     if is_modeled:
+        st.session_state["rate_model_inputs"] = (vehicle, credit_score, price_shift(inputs, preset))
         inputs = with_model_rates(inputs, vehicle, credit_score, preset)
         _show_rates(inputs)
+    else:
+        st.session_state["rate_model_inputs"] = None
     return inputs
 
 

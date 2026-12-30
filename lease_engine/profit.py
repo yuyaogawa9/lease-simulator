@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.special import ndtr, ndtri
 
 from lease_engine.deal import UPFRONT, LeaseInputs, monthly_payment
-from lease_engine.forecast import expected_changes, simulated_changes
+from lease_engine.forecast import changes_on_paths, expected_changes, simulated_changes
 from lease_engine.scenarios import (
     USED_VALUE_CHANGES, Scenarios, at_used_value_change, return_rate,
 )
@@ -137,6 +137,12 @@ def _payments_after_signing(inputs: LeaseInputs) -> np.ndarray:
     return payments
 
 
+def _used_value_changes(inputs: LeaseInputs, scenarios: Scenarios, months: np.ndarray) -> np.ndarray:
+    if scenarios.market_paths is None:
+        return simulated_changes(inputs, months, ndtr(scenarios.used_value_z))
+    return changes_on_paths(inputs, months, scenarios.market_paths)
+
+
 def _vehicle_value_path(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:
     """Average vehicle value in months 1..term, by scenario.
 
@@ -145,7 +151,7 @@ def _vehicle_value_path(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray
     """
     months = np.arange(1, inputs.term_months + 1)
     starting_value = inputs.selling_price * (1 - inputs.first_day_depreciation)
-    changes = simulated_changes(inputs, months, ndtr(scenarios.used_value_z))
+    changes = _used_value_changes(inputs, scenarios, months)
     if inputs.value_by_age is None:
         elapsed = months[:, None] / inputs.term_months
         return starting_value * (inputs.trend_market_value / starting_value) ** elapsed * changes
@@ -161,8 +167,7 @@ def _vehicle_value_path(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray
 
 def lease_end_market_value(inputs: LeaseInputs, scenarios: Scenarios) -> np.ndarray:
     """Average market value of cars reaching maturity, by scenario."""
-    percentiles = ndtr(scenarios.used_value_z)
-    changes = simulated_changes(inputs, np.array([inputs.term_months]), percentiles)
+    changes = _used_value_changes(inputs, scenarios, np.array([inputs.term_months]))
     return inputs.trend_market_value * changes[0]
 
 

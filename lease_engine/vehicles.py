@@ -8,9 +8,8 @@ import numpy as np
 import pandas as pd
 from uvpm.config import MIN_AGE
 from uvpm.data import add_features
-from uvpm.model import RetentionModel
 
-from lease_engine.forecast import DATA_FOLDER, load_history
+from lease_engine.forecast import DATA_FOLDER, load_history, uvpm_model
 
 VEHICLES_PATH = DATA_FOLDER / "vehicles.csv"
 
@@ -21,11 +20,6 @@ VEHICLES_PATH = DATA_FOLDER / "vehicles.csv"
 HISTORY_START = {
     "EV": "2020-01", "FORD": "2017-04", "GM": "2017-04", "NISSAN": "2018-10", "TOYOTA": "2018-04",
 }
-
-
-@cache
-def _model() -> RetentionModel:
-    return RetentionModel.load()
 
 
 def _lease_end_cars(table: pd.DataFrame) -> pd.DataFrame:
@@ -56,8 +50,8 @@ def load_vehicles() -> pd.DataFrame:
     """Typical lease by (vehicle, term), with today's market value and any warning about it."""
     table = pd.read_csv(VEHICLES_PATH)
     cars = _lease_end_cars(table)
-    table["market_value_pct"] = _model().predict(cars)["retention"].round(3)
-    has_sales = cars["make_model"].isin(_model().known_models.categories)
+    table["market_value_pct"] = uvpm_model().predict(cars)["retention"].round(3)
+    has_sales = cars["make_model"].isin(uvpm_model().known_models.categories)
     table["warning"] = np.select([cars["group"] == "EV", ~has_sales], ["ev", "no_sales"], "")
     table["vehicle"] = cars["make_model"].str.replace("^LINC ", "LINCOLN ", regex=True)
     return table.set_index(["vehicle", "term"])
@@ -83,7 +77,7 @@ def _average_values(typical: pd.DataFrame, ages: np.ndarray, sale_months: np.nda
     cars = cars.loc[cars.index.repeat(len(ages))].reset_index(drop=True)
     cars["age"] = np.tile(ages, len(typical))
     cars["sale_month"] = np.tile(sale_months, len(typical))
-    values = _model().predict(cars)["retention"].to_numpy().reshape(len(typical), len(ages))
+    values = uvpm_model().predict(cars)["retention"].to_numpy().reshape(len(typical), len(ages))
     return np.average(values, axis=0, weights=typical["leases"])
 
 
@@ -113,6 +107,13 @@ def value_by_age(vehicle: str | None, term_months: int) -> tuple[float, ...]:
     typical = _typical_leases(vehicle, term_months)
     today = _average_values(typical, np.array([term_months]), np.array([start]))
     return tuple(_average_values(typical, ages, start + ages) / today)
+
+
+def market_groups(vehicle: str | None, term_months: int) -> tuple[tuple[str, float], ...]:
+    """uvpm maker groups of the vehicle, or of every vehicle weighted by leases."""
+    typical = _typical_leases(vehicle, term_months)
+    leases = typical["leases"].groupby(_lease_end_cars(typical)["group"]).sum()
+    return tuple((leases / leases.sum()).items())
 
 
 def vehicle_names(term_months: int) -> list[str]:

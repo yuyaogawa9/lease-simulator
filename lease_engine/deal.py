@@ -69,6 +69,9 @@ class LeaseInputs:
     # Expected value of this car at ages 12..term, before the trend, relative to the starting
     # market value. None means a smooth fall from the selling price to the lease-end value.
     value_by_age: tuple[float, ...] | None = None
+    # uvpm maker groups whose market index drives the simulated values, with weights that add to 1.
+    # None means the saved market-wide simulation.
+    market_groups: tuple[tuple[str, float], ...] | None = None
 
     def __post_init__(self) -> None:
         _validate_ranges(self)

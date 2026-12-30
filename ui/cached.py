@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from lease_engine import compare, forecast, profit
+from lease_engine import compare, forecast, profit, residual_loss
 from lease_engine.deal import LeaseInputs
 from lease_engine.scenarios import USED_VALUE_CHANGES, draw_scenarios
 
@@ -26,6 +26,21 @@ def market_value_range(inputs: LeaseInputs, percentiles: list[float]) -> pd.Data
 @st.cache_data(show_spinner=False, max_entries=50)
 def severity_profile(inputs: LeaseInputs) -> pd.DataFrame:
     return profit.severity_profile(inputs, draw_scenarios(inputs))
+
+
+@st.cache_data(show_spinner="Running each path month by month...", max_entries=50)
+def monthly_residual(
+    inputs: LeaseInputs, vehicle: str | None, credit_score: float, price_shift: float,
+) -> residual_loss.MonthlyResult:
+    return residual_loss.simulate_monthly(
+        inputs, draw_scenarios(inputs), vehicle, credit_score, price_shift)
+
+
+@st.cache_data(show_spinner=False, max_entries=50)
+def stress_table(
+    inputs: LeaseInputs, vehicle: str | None, credit_score: float, price_shift: float,
+) -> pd.DataFrame:
+    return residual_loss.stress_table(inputs, vehicle, credit_score, price_shift)
 
 
 @st.cache_data(show_spinner=False, max_entries=50)
